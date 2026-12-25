@@ -1,1839 +1,575 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Account Owner Activity Report</title>
-
-    <!-- Zoho CRM Widget SDK -->
-    <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
-
-    <style>
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            padding: 20px;
-            font-family: Arial, Helvetica, sans-serif;
-            background: #f5f7fa;
-            color: #333;
-        }
-
-        .container {
-            width: 100%;
-            max-width: 100%;
-            margin: 0 auto;
-        }
-
-        .header {
-            background: #ffffff;
-            padding: 20px 25px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-
-        .header h1 {
-            margin: 0 0 8px 0;
-            font-size: 24px;
-            color: #1f2937;
-        }
-
-        .header p {
-            margin: 0;
-            color: #6b7280;
-            font-size: 14px;
-        }
-
-        .refresh-section {
-            margin-top: 15px;
-        }
-
-        #refreshButton {
-            background: #2563eb;
-            color: #ffffff;
-            border: none;
-            padding: 10px 18px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-        }
-
-        #refreshButton:hover {
-            background: #1d4ed8;
-        }
-
-        #refreshButton:disabled {
-            background: #9ca3af;
-            cursor: not-allowed;
-        }
-
-        .summary-cards {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-            margin-bottom: 20px;
-        }
-
-        .card {
-            background: #ffffff;
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-
-        .card-title {
-            font-size: 13px;
-            color: #6b7280;
-            margin-bottom: 8px;
-        }
-
-        .card-value {
-            font-size: 28px;
-            font-weight: bold;
-            color: #111827;
-        }
-
-        .report-section {
-            background: #ffffff;
-            border-radius: 10px;
-            padding: 20px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-        }
-
-        .report-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .report-header h2 {
-            margin: 0;
-            font-size: 20px;
-            color: #1f2937;
-        }
-
-        .report-header-controls {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        #ownerFilter {
-            padding: 6px 10px;
-            border-radius: 6px;
-            border: 1px solid #d1d5db;
-            font-size: 13px;
-            background: #ffffff;
-            min-width: 160px;
-        }
-
-        .fy-toggle {
-            display: flex;
-            border: 1px solid #d1d5db;
-            border-radius: 6px;
-            overflow: hidden;
-        }
-
-        .fy-toggle-btn {
-            padding: 6px 12px;
-            border: none;
-            background: #ffffff;
-            font-size: 13px;
-            cursor: pointer;
-            color: #374151;
-        }
-
-        .fy-toggle-btn + .fy-toggle-btn {
-            border-left: 1px solid #d1d5db;
-        }
-
-        .fy-toggle-btn.active {
-            background: #2563eb;
-            color: #ffffff;
-            font-weight: 600;
-        }
-
-        .last-updated {
-            font-size: 12px;
-            color: #6b7280;
-        }
-
-        .table-wrapper {
-            width: 100%;
-            overflow-x: auto;
-            overflow-y: auto;
-            max-height: 650px;
-            border: 1px solid #e5e7eb;
-            border-radius: 6px;
-        }
-
-        table {
-            border-collapse: collapse;
-            min-width: 2200px;
-            width: max-content;
-            background: #ffffff;
-        }
-
-        th,
-        td {
-            border: 1px solid #d1d5db;
-            padding: 8px 10px;
-            text-align: center;
-            white-space: nowrap;
-            font-size: 12px;
-        }
-
-        th {
-            background: #e5e7eb;
-            font-weight: bold;
-            color: #111827;
-        }
-
-        thead tr:first-child th {
-            position: sticky;
-            top: 0;
-            z-index: 3;
-            background: #dbeafe;
-        }
-
-        thead tr:nth-child(2) th {
-            position: sticky;
-            top: 38px;
-            z-index: 2;
-            background: #eff6ff;
-        }
-
-        tbody tr:nth-child(even) {
-            background: #f9fafb;
-        }
-
-        tbody tr:hover {
-            background: #f3f4f6;
-        }
-
-        td:first-child,
-        th:first-child {
-            text-align: left;
-        }
-
-        .loading {
-            padding: 50px;
-            text-align: center;
-            color: #6b7280;
-            font-size: 15px;
-        }
-
-        .error {
-            padding: 20px;
-            background: #fee2e2;
-            border: 1px solid #fecaca;
-            border-radius: 6px;
-            color: #991b1b;
-            font-size: 14px;
-        }
-
-        .success {
-            padding: 12px 15px;
-            margin-bottom: 15px;
-            background: #dcfce7;
-            border: 1px solid #bbf7d0;
-            border-radius: 6px;
-            color: #166534;
-            font-size: 13px;
-        }
-
-        .modal-overlay {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.45);
-            z-index: 100;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .modal-overlay.open {
-            display: flex;
-        }
-
-        .modal-box {
-            background: #ffffff;
-            border-radius: 10px;
-            max-width: 500px;
-            width: 90%;
-            max-height: 70vh;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-        }
-
-        .modal-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid #e5e7eb;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .modal-header h3 {
-            margin: 0;
-            font-size: 16px;
-            color: #1f2937;
-        }
-
-        .modal-close {
-            background: none;
-            border: none;
-            font-size: 20px;
-            cursor: pointer;
-            color: #6b7280;
-            line-height: 1;
-        }
-
-        .modal-body {
-            padding: 12px 20px;
-            overflow-y: auto;
-        }
-
-        .modal-body ul {
-            margin: 0;
-            padding-left: 20px;
-        }
-
-        .modal-body li {
-            padding: 4px 0;
-            font-size: 13px;
-            color: #374151;
-        }
-
-        .modal-empty {
-            color: #6b7280;
-            font-size: 13px;
-            padding: 10px 0;
-        }
-
-        @media (max-width: 900px) {
-            .summary-cards {
-                grid-template-columns: repeat(2, 1fr);
-            }
-        }
-
-        @media (max-width: 600px) {
-            .summary-cards {
-                grid-template-columns: 1fr;
-            }
-
-            body {
-                padding: 10px;
-            }
-
-            .header {
-                padding: 15px;
-            }
-
-            .report-section {
-                padding: 10px;
-            }
-        }
-
-        /* ---------------------------------------------------------
-           Report table styling - this used to travel bundled inside
-           the writer's generated HTML (which had its own <style>
-           block). Now that the widget builds the table itself from
-           JSON, these rules need to live here instead.
-           --------------------------------------------------------- */
-
-        .report-table {
-            border-collapse: collapse;
-            width: 100%;
-            min-width: 1200px;
-            font-size: 13px;
-        }
-
-        .report-table th {
-            background: #1f4e78 !important;
-            color: white !important;
-            padding: 9px 8px;
-            border: 1px solid #d0d7de;
-            text-align: center;
-            white-space: nowrap;
-        }
-
-        .report-table td {
-            padding: 8px;
-            border: 1px solid #d0d7de;
-            text-align: center;
-            white-space: nowrap;
-        }
-
-        .report-table td.owner {
-            text-align: left;
-            font-weight: 600;
-        }
-
-        .report-table tr:nth-child(even) {
-            background: #f7f9fb;
-        }
-
-        .report-table tr:hover {
-            background: #eef5fb;
-        }
-
-        .report-table .grand-total {
-            background: #d9eaf7 !important;
-            font-weight: 700;
-        }
-
-        .report-table .section-header {
-            background: #5b9bd5 !important;
-        }
-
-        .report-table td.drillable {
-            cursor: pointer;
-            text-decoration: underline;
-            text-decoration-style: dotted;
-            text-decoration-color: #93c5fd;
-            color: #1d4ed8;
-            background: #ffffff;
-        }
-
-        .report-table td.drillable:hover {
-            background: #dbeafe;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Owner Dashboard</title>
+<script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
+<style>
+  :root { --blue:#00408a; --blue2:#e8eef7; --line:#d0d7e2; --red:#c0392b; --amber:#b9770e; --green:#1e7b3a; --grey:#5f6b7a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial, Helvetica, sans-serif; font-size:13px; color:#222; background:#f5f7fa; }
+  header { background:var(--blue); color:#fff; padding:10px 16px; display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+  header h1 { font-size:17px; margin:0 12px 0 0; }
+  header select, header button { font-size:13px; padding:5px 10px; border-radius:4px; border:1px solid #9fb3d1; }
+  header button { background:#fff; color:var(--blue); cursor:pointer; font-weight:bold; }
+  header button:disabled { opacity:.6; cursor:wait; }
+  #status { font-size:12px; opacity:.9; }
+  main { padding:12px 16px 30px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px; margin-bottom:12px; }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:6px; padding:10px 12px; }
+  .tile .k { font-size:11px; color:var(--grey); text-transform:uppercase; letter-spacing:.3px; }
+  .tile .v { font-size:20px; font-weight:bold; color:var(--blue); margin:4px 0 2px; }
+  .tile .s { font-size:11px; color:var(--grey); line-height:1.35; }
+  .tile.red .v { color:var(--red); } .tile.green .v { color:var(--green); } .tile.amber .v { color:var(--amber); }
+  .tabs { display:flex; gap:4px; flex-wrap:wrap; border-bottom:2px solid var(--blue); margin-top:6px; }
+  .tabs button { border:1px solid var(--line); border-bottom:none; background:#fff; padding:7px 12px; cursor:pointer; border-radius:5px 5px 0 0; font-size:13px; }
+  .tabs button.on { background:var(--blue); color:#fff; border-color:var(--blue); }
+  .panel { display:none; background:#fff; border:1px solid var(--line); border-top:none; padding:12px; }
+  .panel.on { display:block; }
+  h2 { font-size:15px; color:var(--blue); margin:14px 0 4px; }
+  h2:first-child { margin-top:0; }
+  .note { color:var(--grey); font-size:12px; margin:0 0 8px; line-height:1.4; }
+  table { border-collapse:collapse; width:100%; font-size:12px; margin-bottom:6px; }
+  th { background:var(--blue); color:#fff; text-align:left; padding:6px 7px; position:sticky; top:0; cursor:pointer; white-space:nowrap; }
+  td { padding:5px 7px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:nth-child(even) td { background:#fafbfd; }
+  td.num, th.num { text-align:right; white-space:nowrap; }
+  .tbl { max-height:560px; overflow:auto; border:1px solid var(--line); }
+  .pill { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:bold; white-space:nowrap; }
+  .p-Likely { background:#dff3e4; color:var(--green); } .p-Watch { background:#fff3d6; color:var(--amber); }
+  .p-At { background:#fde2d6; color:#a04000; } .p-Fix { background:#f9d6d3; color:var(--red); } .p-red { background:var(--red); color:#fff; }
+  .bar { display:flex; gap:8px; align-items:center; margin:4px 0 8px; flex-wrap:wrap; }
+  .bar input { padding:5px 8px; border:1px solid var(--line); border-radius:4px; width:260px; }
+  .bar button { padding:5px 10px; border:1px solid var(--blue); background:#fff; color:var(--blue); border-radius:4px; cursor:pointer; }
+  a { color:var(--blue); }
+  .err { background:#fdecea; color:var(--red); padding:10px; border-radius:5px; margin:10px 0; display:none; }
+  .muted { color:var(--grey); }
+  details summary { cursor:pointer; color:var(--blue); font-weight:bold; margin:10px 0 6px; }
+</style>
 </head>
-
 <body>
-
-<div class="container">
-
-    <!-- HEADER -->
-    <div class="header">
-
-        <h1>Account Owner Activity Report</h1>
-
-        <p>
-            Owner-wise Account, Deal and Activity Summary
-        </p>
-
-        <div class="refresh-section">
-
-            <button id="refreshButton" onclick="loadReport()">
-                Refresh Report
-            </button>
-
-        </div>
-
-    </div>
-
-
-    <!-- SUMMARY CARDS -->
-    <div class="summary-cards">
-
-        <div class="card">
-            <div class="card-title">
-                Total Accounts
-            </div>
-
-            <div class="card-value" id="totalAccounts">
-                -
-            </div>
-        </div>
-
-
-        <div class="card">
-            <div class="card-title">
-                Accounts With Deal
-            </div>
-
-            <div class="card-value" id="accountsWithDeals">
-                -
-            </div>
-        </div>
-
-
-        <div class="card">
-            <div class="card-title">
-                Accounts Without Deal
-            </div>
-
-            <div class="card-value" id="accountsWithoutDeals">
-                -
-            </div>
-        </div>
-
-
-        <div class="card">
-            <div class="card-title">
-                Touched Accounts
-            </div>
-
-            <div class="card-value" id="touchedAccounts">
-                -
-            </div>
-        </div>
-
-    </div>
-
-
-    <!-- REPORT -->
-    <div class="report-section">
-
-        <div class="report-header">
-
-            <h2>
-                Account Owner Summary
-            </h2>
-
-            <div class="report-header-controls">
-
-                <div class="fy-toggle">
-                    <button id="fyFilteredBtn" class="fy-toggle-btn active" onclick="setFyMode('fy')">FY 2026-27</button>
-                    <button id="fyAllBtn" class="fy-toggle-btn" onclick="setFyMode('all')">All FY</button>
-                </div>
-
-                <select id="ownerFilter" onchange="filterByOwner()">
-                    <option value="">All Owners</option>
-                </select>
-
-                <div
-                    class="last-updated"
-                    id="lastUpdated">
-                    Last Updated: -
-                </div>
-
-            </div>
-
-        </div>
-
-
-        <div id="report">
-
-            <div class="loading">
-                Loading report...
-            </div>
-
-        </div>
-
-    </div>
-
-</div>
-
-
-<!-- DRILL-DOWN MODAL -->
-<div class="modal-overlay" id="drilldownModal">
-
-    <div class="modal-box">
-
-        <div class="modal-header">
-            <h3 id="drilldownTitle">Accounts</h3>
-            <button class="modal-close" onclick="closeDrilldown()">&times;</button>
-        </div>
-
-        <div class="modal-body" id="drilldownBody">
-            Loading...
-        </div>
-
-    </div>
-
-</div>
-
+<header>
+  <h1>Sales Owner Dashboard</h1>
+  <label>Sales owner <select id="rep"></select></label>
+  <button id="refresh">Refresh</button>
+  <span id="status">Loading…</span>
+</header>
+<main>
+  <div id="err" class="err"></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="panels"></div>
+</main>
 
 <script>
+/* =====================================================================
+   CONFIG - same rules as the Excel report kit (23 Dec 2026 version)
+   ===================================================================== */
+var DOMAIN   = "https://www.zohoapis.in";
+var CONN     = "zcrm";                    // only used if ZOHO.CRM.API.coql is not available
+var CRM_DEAL_URL = "https://crm.zoho.in/crm/org60015330561/tab/Potentials/";
+var CRM_ACC_URL  = "https://crm.zoho.in/crm/org60015330561/tab/Accounts/";
+var FY0 = "2026-04-01", FY1 = "2027-03-31";
 
-/* =========================================================
-   CONFIGURATION
-   ========================================================= */
+var REPS = [
+  { name:"Anurag Mishra", short:"Anurag", id:"247026000000633008", target:4500000,
+    dropDefault:true,            // Knimbus Default deals are left out of the whole report
+    coOwner:"Kumar",             // accounts co-owned with Ashish Kumar are left out of focus
+    kpdAnyPast:true,             // "Knimbus product deal": closing before 1 Apr 2027, overdue included
+    kpdNeedActivity:true,        // ... and Anurag logged something at the account since 1 Apr 2026
+    existingStages:["PI Sent - Order Received","Payment Received","Short Payment","Part Payment Received","Order Booked","Email Confirmation","Renewal Notice to be Sent","Renewal Notice Sent"],
+    existingSubEnd:true,         // also an existing client if a subscription ends after 1 Apr 2026
+    projection:[], gist:[] },
+  { name:"Tejal Pandya", short:"Tejal", id:"247026000037541001", target:3000000,
+    dropDefault:false, coOwner:"", kpdAnyPast:false, kpdNeedActivity:false,
+    existingStages:["PI Sent - Order Received","Payment Received","Short Payment","Order Booked","Email Confirmation","Renewal Notice to be Sent","Renewal Notice Sent"],
+    existingSubEnd:false,
+    // rows of Tejal's projection sheet and GIST tab (account ids), from the 23 Dec report
+    projection:["247026000000665095","247026000000665529","247026000000665592","247026000000665946","247026000000673056","247026000000673078","247026000000673087","247026000000673775","247026000000673805","247026000000674169","247026000002618377","247026000003504088","247026000021903005","247026000023019001","247026000023287001","247026000023954045","247026000024237034","247026000026386006","247026000026386019","247026000031316490","247026000031316491","247026000031316662","247026000031316669","247026000031368053","247026000031368152","247026000031368475","247026000032597026","247026000033818124","247026000039877021","247026000044113001","247026000049523024"],
+    gist:["247026000000665126","247026000000665129","247026000000665140","247026000000665149","247026000000665203","247026000000665537","247026000000665635","247026000000665920","247026000000673078","247026000000673087","247026000000673721","247026000000673722","247026000000673775","247026000000673868","247026000000674116","247026000000674173","247026000000674188","247026000000674191","247026000000674206","247026000000674213","247026000002618378","247026000003076007","247026000003504088","247026000004221001","247026000004740052","247026000006065219","247026000008189010","247026000008189023","247026000008189039","247026000008445021","247026000008445026","247026000008445059","247026000008445075","247026000009322001","247026000013440001","247026000014537089","247026000015133015","247026000017062088","247026000021903005","247026000023269306","247026000023287001","247026000023670348","247026000023670363","247026000023670426","247026000023670437","247026000023670757","247026000023670814","247026000023670836","247026000023670871","247026000031316451","247026000031316491","247026000031316963","247026000031316989","247026000031368053","247026000031368099","247026000031368475","247026000032266031","247026000033473102","247026000033473111","247026000036677099","247026000039727017","247026000039877021","247026000043925008","247026000044405002","247026000045057049","247026000051438031"] }
+];
 
-var DEAL_YEAR_FIELD = "Year2";
-var DEAL_YEAR_FILTER = "2026-2027";
-var currentFyMode = "fy"; // "fy" or "all" - which deal variant is shown
+/* Remark group -> probability (How it works tab) */
+var RULES = { "PO promised":["Fixed",0.95], "Approval in progress":["Fixed",0.8], "Positive, decision pending":["Fixed",0.6],
+  "Evaluating":["Fixed",0.4], "Early contact":["CRM",null], "Stalled":["CRM, capped",0.25], "Not this FY":["Fixed",0.1],
+  "Not interested":["Fixed",0.05], "No remarks logged":["CRM",null] };
+var P = { LikCap:0.95, NearDays:7, NearX:1.15, QuietDays:30, QuietX:0.55, NoneX:0.5, OtherX:1, LikelyMin:0.5, WatchMin:0.3, RiskMin:0.1 };
+var HOT = ["PO promised","Approval in progress","Positive, decision pending","Evaluating"];
+var LOST = ["closed lost","approval for close lost","cancelled order","customer attrition"];
+var PAID = ["payment received"], PART = ["part payment received","short payment"];
+var REMOVED = ["renewal notice sent","renewal notice to be sent"];
+var UNANSWERED = ["no response/busy/switched off","invalid number",""];
+var OTHER_LINE = /e-?books?|kitaboo|multi ?publisher|yotta|transworld/i;
+var FOCUS_ORDER = ["Knimbus product deal","Private University","Deemed University","Bucket 1","Bucket 2","Bucket 3","Projection sheet","GIST account"];
 
+/* =====================================================================
+   Helpers
+   ===================================================================== */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+function d10(x){ return x ? String(x).substring(0,10) : ""; }
+function dn(s){ if(!s) return null; var p=String(s).substring(0,10).split("-"); return Date.UTC(+p[0],+p[1]-1,+p[2])/86400000; }
+function fromDn(n){ var d=new Date(n*86400000); return d.toISOString().substring(0,10); }
+var MONS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function fmt(s, noYear){ if(!s) return ""; var p=s.split("-"); return (+p[2])+" "+MONS[+p[1]-1]+(noYear?"":" "+p[0]); }
+function lakh(v){ v=v||0; return v>=1e7 ? "₹"+(v/1e7).toFixed(2)+" Cr" : "₹"+(v/1e5).toFixed(1)+" L"; }
+function todayStr(){ var t=new Date(); var o=t.getTimezoneOffset(); return new Date(t.getTime()-o*60000).toISOString().substring(0,10); }
+function trunc(s,n){ s=(s||"").replace(/\s+/g," ").trim(); return s.length>n ? s.substring(0,n-1)+"…" : s; }
+function lc(s){ return String(s||"").toLowerCase(); }
+function maxStr(a,b){ return !a ? b : (!b ? a : (a>b?a:b)); }
 
-/* =========================================================
-   STATE
-   ========================================================= */
+/* ---------- Zoho data: COQL with paging ---------- */
+function coqlPage(q){
+  if (ZOHO.CRM.API.coql) {
+    return ZOHO.CRM.API.coql({ select_query:q });
+  }
+  return ZOHO.CRM.CONNECTION.invoke(CONN, { url:DOMAIN+"/crm/v8/coql", method:"POST", param_type:2, parameters:{ select_query:q } })
+    .then(function(r){ return (r && r.details && r.details.statusMessage) ? r.details.statusMessage : r; });
+}
+function coqlAll(q){
+  var out=[], off=0;
+  function next(){
+    return coqlPage(q+" limit "+off+", 2000").then(function(r){
+      var data = (r && r.data) || [];
+      out = out.concat(data);
+      var more = r && r.info && r.info.more_records;
+      if (more && off < 8000) { off += 2000; return next(); }
+      return out;
+    });
+  }
+  return next();
+}
+function idList(ids){ return ids.map(function(x){return "'"+x+"'";}).join(","); }
 
-var lastReportData = null;
+/* ---------- dates written in notes ---------- */
+var MF="(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+var MIDX={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function mkDate(day,mon,year,ref){
+  var y = year ? +year : +ref.substring(0,4);
+  if(!year){ var c=dn(y+"-"+("0"+mon).slice(-2)+"-"+("0"+Math.min(day,28)).slice(-2)); if(dn(ref)-c>60) y++; }
+  var dd=new Date(Date.UTC(y,mon-1,day)); if(dd.getUTCMonth()!==mon-1) dd=new Date(Date.UTC(y,mon-1,28));
+  return dd.toISOString().substring(0,10);
+}
+function monthEnd(mon,year,ref){
+  var y = year ? +year : (mon >= +ref.substring(5,7) ? +ref.substring(0,4) : +ref.substring(0,4)+1);
+  return new Date(Date.UTC(y,mon,0)).toISOString().substring(0,10);
+}
+function noteDates(text, ref){
+  if(!text||!ref) return [];
+  var s=String(text), found=[], spans=[];
+  function taken(a,b){ return spans.some(function(x){ return (a>=x[0]&&a<x[1])||(b>x[0]&&b<=x[1]); }); }
+  var re=new RegExp("\\b(\\d{1,2})\\s*(?:st|nd|rd|th)?\\s*(?:of\\s+)?"+MF+"\\b,?\\s*(\\d{4})?","ig"), m;
+  while((m=re.exec(s))){ found.push([mkDate(+m[1],MIDX[m[2].substring(0,3).toLowerCase()],m[3],ref),m.index,m.index+m[0].length,false]); spans.push([m.index,m.index+m[0].length]); }
+  re=new RegExp("\\b"+MF+"\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b,?\\s*(\\d{4})?","ig");
+  while((m=re.exec(s))){ if(taken(m.index,m.index+m[0].length)) continue; found.push([mkDate(+m[2],MIDX[m[1].substring(0,3).toLowerCase()],m[3],ref),m.index,m.index+m[0].length,false]); spans.push([m.index,m.index+m[0].length]); }
+  re=/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/g;
+  while((m=re.exec(s))){ var dy=+m[1],mo=+m[2],yr=+m[3]; if(mo>=1&&mo<=12&&dy>=1&&dy<=31){ if(yr<100) yr+=2000; found.push([yr+"-"+("0"+mo).slice(-2)+"-"+("0"+dy).slice(-2),m.index,m.index+m[0].length,false]); spans.push([m.index,m.index+m[0].length]); } }
+  re=new RegExp("\\b(?:in|by|end of|month of|after|till|until|from|connect in|during|mid|next)\\s+(?:the\\s+)?(?:month\\s+of\\s+)?"+MF+"\\b\\s*(\\d{4})?","ig");
+  while((m=re.exec(s))){ if(taken(m.index,m.index+m[0].length)) continue; found.push([monthEnd(MIDX[m[1].substring(0,3).toLowerCase()],m[2],ref),m.index,m.index+m[0].length,false]); }
+  re=/\btomorrow\b/ig; while((m=re.exec(s))){ found.push([fromDn(dn(ref)+1),m.index,m.index+m[0].length,true]); }
+  var res=[], seen={};
+  found.forEach(function(f){
+    if(f[0] < ref) return;
+    var a=f[1], b=f[2];
+    var st=Math.max(s.lastIndexOf(".",a), s.lastIndexOf("\n",a))+1;
+    var e1=s.indexOf(".",b), e2=s.indexOf("\n",b); var en=[e1,e2].filter(function(x){return x>=0;}); en=en.length?Math.min.apply(null,en):s.length;
+    var sent=s.substring(st,en).trim(); var key=f[0]+"|"+sent;
+    if(seen[key]) return; seen[key]=1;
+    res.push({ date:f[0], sent:sent, po:/\bp\.?o\b|purchase order|payment|cheque|invoice|\bpi\b|order will/i.test(sent), rel:f[3] });
+  });
+  return res.sort(function(x,y){ return x.date<y.date?-1:1; });
+}
 
+/* ---------- remark groups (keyword reading of the latest call remark) ---------- */
+var GRP = [
+ ["Not interested", /not\s*interest|no\s*(requirement|need|interest)|not\s*(required|needed)|don'?t\s*(want|need)|do not\s*(want|need)|happy with|satisfied with|declin|refus/],
+ ["Not this FY", /next\s*(year|session|financial|fy|academic)|new\s*session|after\s*(march|april|budget)|(in|from|by)\s*(april|may|june|july)\b|no\s*budget|budget\s*(is\s*)?(not|exhaust|over|issue|constraint)|lack of (fund|budget)|fund(s)?\s*(issue|not)|2027-?28|this year no|no purchase/],
+ ["PO promised", /\bpo\b.*(will|release|issue|process|generat|shortly|soon|sent|shared|this week)|(release|issue|send|share)\w*\s+(the\s+)?po\b|order (will|is being) (be )?placed|purchase order/],
+ ["Approval in progress", /approv|sanction|sent (it )?to (the )?(finance|accounts|registrar|vc|management|director|principal)|file (moved|sent|is with)|for signature|signed|in process|under process|tender|gem\b/],
+ ["Evaluating", /trial|demo|proposal|quotation|quote|review|evaluat|compar|check(ing)? (with|the)|discuss|committee|presentation|(speak|talk|spoke)\w* (to|with) (the )?(higher|management|registrar|principal|director|dean|vc)/],
+ ["Positive, decision pending", /positive|interested|liked|good response|will (purchase|buy|take|go)|plan(ning)? to|keen|ready to/]
+];
+function remarkGroup(remark, rdate, today){
+  if(!remark) return "No remarks logged";
+  var t=lc(remark);
+  for(var i=0;i<2;i++) if(GRP[i][1].test(t)) return GRP[i][0];
+  if(rdate && dn(today)-dn(rdate) > 60) return "Stalled";
+  for(i=2;i<GRP.length;i++) if(GRP[i][1].test(t)) return GRP[i][0];
+  return "Early contact";
+}
 
-/* =========================================================
-   ZOHO PAGE LOAD
-   ========================================================= */
+/* =====================================================================
+   Load + build
+   ===================================================================== */
+var STATE = { rep:REPS[0], data:{}, K:null };
 
-ZOHO.embeddedApp.on(
-    "PageLoad",
-    function(data) {
+function load(){
+  var rep=STATE.rep, today=todayStr();
+  $("refresh").disabled=true; $("err").style.display="none";
+  setStatus("Loading deals, accounts and activities for "+rep.name+"…");
+  var DF="id, Deal_Name, Account_Name, Account_Name.Owner, Actual_Payment_Date, Closing_Date, Created_Time, Current_Status, Expected_Business, Expected_Order_Date, Follow_Up_Date, Last_Activity_Time, Modified_Time, Next_Steps, Opportunity_Type, Order_Amount_Base_Value, Owner, Payment_Received_Amount, Probability, Product.Product_Name, Stage, Subscription_End_Date";
+  var extraIds = rep.projection.concat(rep.gist).filter(function(x){return /^\d+$/.test(x);});
+  var jobs = [
+    coqlAll("select "+DF+" from Deals where Owner.id = '"+rep.id+"'"),
+    coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where Owner.id = '"+rep.id+"'"),
+    coqlAll("select id, Account_Name, Stage, Opportunity_Type, Closing_Date, Subscription_End_Date, Modified_Time from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
+    coqlAll("select id, Account_Name, Stage, Closing_Date from Deals where Opportunity_Type = 'Renewal'"),
+    coqlAll("select id, Call_Result, Call_Start_Time, Created_Time, Modified_Time, Description, Subject, What_Id from Calls where Owner.id = '"+rep.id+"'"),
+    coqlAll("select id, Created_Time, Modified_Time, Description, Due_Date, Status, Subject, What_Id from Tasks where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
+    coqlAll("select id, Created_Time, Modified_Time, Description, Event_Title, Start_DateTime, What_Id from Events where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
+    extraIds.length ? coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where id in ("+idList(extraIds)+")") : Promise.resolve([])
+  ];
+  Promise.all(jobs).then(function(r){
+    STATE.K = build(rep, today, { deals:r[0], accounts:r[1], org:r[2], renewals:r[3], calls:r[4], tasks:r[5], events:r[6], extra:r[7] });
+    render();
+    var n=new Date(); setStatus("Updated "+n.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+", "+n.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})+" · "+r[0].length+" deals, "+r[4].length+" calls");
+  }).catch(function(e){
+    console.error(e);
+    $("err").style.display="block";
+    $("err").innerText="Could not load the data from Zoho: "+(e && (e.message||JSON.stringify(e)));
+    setStatus("Load failed");
+  }).then(function(){ $("refresh").disabled=false; });
+}
+function setStatus(t){ $("status").innerText=t; }
 
-        console.log(
-            "======================================"
-        );
+function build(rep, RD, R){
+  var K = { rep:rep, RD:RD, acc:{}, deals:[], open:[], cf:{}, group:{}, focus:{}, removed:{}, coown:{}, j:{} };
+  function addAcc(a){
+    K.acc[a.id] = { id:a.id, name:a.Account_Name, owner:(a.Owner||{}).name||"", ownerId:(a.Owner||{}).id||"",
+      sub:(a.Account_Sub_Type2||[]).join(", "), bucket:a.Bucket_Type||"", city:a.Billing_City||"", state:a.Billing_State||"",
+      coowner:(a.Account_Co_Owner||{}).name||"" };
+  }
+  R.accounts.forEach(addAcc); R.extra.forEach(function(a){ if(!K.acc[a.id]) addAcc(a); });
+  var dealAcc={};
+  R.deals.forEach(function(x){
+    var an=x.Account_Name||{}, typ=x.Opportunity_Type||"", name=x.Deal_Name||"", st=x.Stage||"", s=lc(st);
+    var prod=x["Product.Product_Name"]||"";
+    var isNew = (lc(typ)==="new"||lc(typ)==="upgrade") && !/renew/i.test(name);
+    var eb=+x.Expected_Business||0, received = PART.indexOf(s)>=0 ? (+x.Payment_Received_Amount||0)/1.18 : 0;
+    var d={ id:x.id, accId:an.id, account:an.name, deal:name, type:typ, stage:st, s:s, eb:eb, prod:prod,
+      isDefault: lc(prod).trim()==="knimbus default", close:d10(x.Closing_Date), eod:d10(x.Expected_Order_Date),
+      prob:(+x.Probability||0)/100, created:x.Created_Time, modified:x.Modified_Time, follow:d10(x.Follow_Up_Date),
+      status:[x.Next_Steps,x.Current_Status].filter(Boolean).join(" | "), pdate:d10(x.Actual_Payment_Date),
+      pamt:+x.Payment_Received_Amount||0, tib:+x.Order_Amount_Base_Value||0, isNew:isNew,
+      line: OTHER_LINE.test(name) ? "Knimbus Other" : "Knimbus DP New", received:received };
+    d.open = isNew && LOST.indexOf(s)<0 && PAID.indexOf(s)<0 && REMOVED.indexOf(s)<0 && !(rep.dropDefault && d.isDefault);
+    d.month = !d.close ? "No date" : (d.close>FY1 ? "Later" : (d.close<RD ? "Overdue" : MONS[+d.close.substring(5,7)-1]));
+    K.deals.push(d); dealAcc[x.id]=an.id;
+    if(an.id && !K.acc[an.id]) K.acc[an.id]={ id:an.id, name:an.name, owner:((x["Account_Name.Owner"])||{}).name||"", ownerId:((x["Account_Name.Owner"])||{}).id||"", sub:"", bucket:"", city:"", state:"", coowner:"" };
+  });
+  R.org.forEach(function(x){ if(!dealAcc[x.id]) dealAcc[x.id]=(x.Account_Name||{}).id; });
+  K.open = K.deals.filter(function(d){ return d.open; });
 
-        console.log(
-            "ZOHO WIDGET PAGE LOADED"
-        );
+  /* activities by the rep */
+  var acts=[];
+  R.calls.forEach(function(x){
+    var w=(x.What_Id||{}).id; var aid=dealAcc[w]||w; if(!aid) return;
+    var when=x.Call_Start_Time||x.Created_Time, desc=(x.Description||"").trim(), res=(x.Call_Result||"").trim();
+    acts.push({ accId:aid, kind:"Call", when:d10(when), upd:d10(maxStr(maxStr(when,x.Created_Time),x.Modified_Time)), text:desc||x.Subject||"", note:desc,
+      call:true, answered: UNANSWERED.indexOf(lc(res))<0, result:res });
+  });
+  K.tasks=[]; R.tasks.forEach(function(x){
+    var w=(x.What_Id||{}).id; var aid=dealAcc[w]||w; if(!aid) return;
+    var desc=(x.Description||"").trim(), subj=x.Subject||"";
+    var t={ accId:aid, kind:"Task", when:d10(x.Created_Time), upd:d10(maxStr(x.Created_Time,x.Modified_Time)), text:subj+(desc?": "+desc:""), note:desc||subj,
+      due:d10(x.Due_Date), status:x.Status||"" };
+    K.tasks.push(t); acts.push(t);
+  });
+  K.events=[]; R.events.forEach(function(x){
+    var w=(x.What_Id||{}).id; var aid=dealAcc[w]||w; if(!aid) return;
+    var desc=(x.Description||"").trim();
+    var e={ accId:aid, kind:"Meeting", when:d10(x.Start_DateTime), upd:d10(maxStr(maxStr(x.Start_DateTime,x.Created_Time),x.Modified_Time)),
+      text:(x.Event_Title||"")+(desc?": "+desc:""), note:desc, start:d10(x.Start_DateTime), created:d10(x.Created_Time),
+      updated: x.Modified_Time && x.Created_Time && (new Date(x.Modified_Time)-new Date(x.Created_Time))>120000 };
+    K.events.push(e); acts.push(e);
+  });
+  var by={}; acts.forEach(function(a){ (by[a.accId]=by[a.accId]||[]).push(a); });
+  K.byAcc=by;
+  Object.keys(by).forEach(function(aid){
+    var L=by[aid];
+    var cl=L.filter(function(a){return a.call && a.when && a.when<=RD;}).sort(function(a,b){return a.when<b.when?-1:1;});
+    var ans=cl.filter(function(a){return a.answered;}), rem=cl.filter(function(a){return a.note;});
+    var lastAns=ans.length?ans[ans.length-1].when:"";
+    var up=L.filter(function(a){return a.upd && a.upd<=RD;}).sort(function(a,b){return a.upd<b.upd?-1:1;});
+    var latest=up.length?up[up.length-1]:null;
+    var notes=L.filter(function(a){return a.note && a.when && a.when<=RD;}).sort(function(a,b){return a.when<b.when?-1:1;});
+    var ln=notes.length?notes[notes.length-1]:null;
+    var meet=L.filter(function(a){return a.kind==="Meeting" && a.start && a.start<=RD;}).map(function(a){return a.start;});
+    var lam=[lastAns].concat(meet).filter(Boolean).sort().pop()||"";
+    var unans=cl.filter(function(a){return !a.answered && (!lastAns || a.when>lastAns);}).length;
+    K.cf[aid]={ calls:cl.length, lastContact:lastAns, unanswered:unans, remark:rem.length?rem[rem.length-1].note:"",
+      remarkDate:rem.length?rem[rem.length-1].when:"", result:rem.length?rem[rem.length-1].result:"",
+      upd:latest?latest.upd:"", updKind:latest?lc(latest.kind):"", updText:latest?latest.kind+": "+latest.text:"",
+      noteDate:ln?ln.when:"", note:ln?ln.note:"", noteKind:ln?lc(ln.kind):"", lastAnsOrMeet:lam,
+      sinceFY: L.some(function(a){return a.upd && a.upd>=FY0;}) };
+  });
+  Object.keys(K.acc).concat(Object.keys(K.cf)).forEach(function(aid){
+    var f=K.cf[aid]||{}; K.group[aid]=remarkGroup(f.remark, f.remarkDate, RD);
+  });
 
-        console.log(
-            "PAGE LOAD DATA:",
-            data
-        );
+  /* likelihood per open deal */
+  K.open.forEach(function(d){
+    var g=K.group[d.accId]||"No remarks logged", rule=RULES[g]||["CRM",null];
+    var rp = rule[0]==="Fixed" ? rule[1] : (rule[0]==="CRM, capped" ? Math.min(d.prob,rule[1]) : d.prob);
+    var lc_=(K.cf[d.accId]||{}).lastContact, x;
+    if(!lc_) x=P.NoneX; else { var q=dn(RD)-dn(lc_); x = q<=P.NearDays ? P.NearX : (q>P.QuietDays ? P.QuietX : P.OtherX); }
+    d.lik=Math.min(P.LikCap, rp*x); d.group=g;
+    d.openv=Math.max(d.eb-d.received,0);
+    d.label = d.month==="Later" ? "" : ((d.month==="Overdue"||d.month==="No date") ? "Fix now" :
+      (d.lik>=P.LikelyMin ? "Likely" : (d.lik>=P.WatchMin ? "Watch" : (d.lik>=P.RiskMin ? "At risk" : "Fix now"))));
+  });
 
-        console.log(
-            "======================================"
-        );
-
-        loadReport();
+  /* focus */
+  var owned={}; Object.keys(K.acc).forEach(function(a){ if(K.acc[a].ownerId===rep.id) owned[a]=1; });
+  var cats={};
+  function addCat(a,c){ (cats[a]=cats[a]||{})[c]=1; }
+  K.open.forEach(function(d){
+    if(owned[d.accId] && !d.isDefault && d.close && d.close<=FY1 && (rep.kpdAnyPast || d.close>=FY0) && (!rep.kpdNeedActivity || (K.cf[d.accId]||{}).sinceFY))
+      addCat(d.accId,"Knimbus product deal");
+  });
+  Object.keys(owned).forEach(function(a){
+    var x=K.acc[a];
+    if(/Private Universit/i.test(x.sub)) addCat(a,"Private University");
+    if(/Deemed Universit/i.test(x.sub)) addCat(a,"Deemed University");
+    var m=/Bucket\s*([123])/.exec(x.bucket||""); if(m) addCat(a,"Bucket "+m[1]);
+  });
+  rep.projection.forEach(function(a){ addCat(a,"Projection sheet"); });
+  rep.gist.forEach(function(a){ addCat(a,"GIST account"); });
+  var existing={}, lostfy={}, renewal={};
+  R.org.forEach(function(x){
+    var aid=(x.Account_Name||{}).id, st=x.Stage||"", c=d10(x.Closing_Date), se=d10(x.Subscription_End_Date);
+    if(rep.existingStages.indexOf(st)>=0){
+      var hit=c && c>=FY0 && c<=FY1, why=st+" ("+(x.Opportunity_Type||"no type")+", closing "+fmt(c)+")";
+      if(!hit && rep.existingSubEnd && se && se>FY0){ hit=true; why=st+" ("+(x.Opportunity_Type||"no type")+", subscription ends "+fmt(se)+")"; }
+      if(hit) (existing[aid]=existing[aid]||[]).push(why);
     }
-);
+    if((lc(st)==="closed lost"||lc(st)==="approval for close lost") && d10(x.Modified_Time)>=FY0) lostfy[aid]=1;
+  });
+  R.renewals.forEach(function(x){ var aid=(x.Account_Name||{}).id; (renewal[aid]=renewal[aid]||[]).push(x.Stage+" (Renewal, closing "+fmt(d10(x.Closing_Date))+")"); });
+  var openByFy={}; K.open.forEach(function(d){ if(d.close && d.close<=FY1) openByFy[d.accId]=1; });
+  Object.keys(cats).forEach(function(a){
+    var cat=FOCUS_ORDER.filter(function(c){return cats[a][c];}).join(" + ");
+    if(rep.coOwner && (K.acc[a]||{}).coowner===rep.coOwner){ K.coown[a]=cat; return; }
+    if(existing[a]) K.removed[a]=[cat,"Existing Knimbus client: "+existing[a].slice(0,2).join("; "),0];
+    else if(renewal[a]) K.removed[a]=[cat,"Renewal account: "+renewal[a].slice(0,2).join("; "),1];
+    else if(lostfy[a] && !openByFy[a]) K.removed[a]=[cat,"Closed lost this FY, no open deal closing by 31 Mar 2027",2];
+    else K.focus[a]=cat;
+  });
+  judge(K);
 
+  /* payments */
+  K.pay = K.deals.filter(function(d){ return d.isNew && (PAID.concat(PART)).indexOf(d.s)>=0 && d.pdate && d.pdate>=FY0 && d.pdate<=FY1; })
+    .map(function(d){ return Object.assign({}, d, { pre:d.tib||d.eb, counted: d.pdate.substring(5,7)==="04" ? "No" : "Yes" }); });
+  return K;
+}
 
-/* =========================================================
-   INITIALIZE ZOHO WIDGET
-   ========================================================= */
+function bestStatus(K,aid){
+  var ds=K.open.filter(function(d){return d.accId===aid && d.month!=="Later";});
+  if(!ds.length) return "No open deal";
+  for(var i=0,l=["Likely","Watch","At risk"];i<l.length;i++) if(ds.some(function(d){return d.label===l[i];})) return l[i];
+  return "Fix now";
+}
+function openvFy(K,aid){ return K.open.filter(function(d){return d.accId===aid && d.month!=="Later";}).reduce(function(s,d){return s+d.openv;},0); }
 
+function judge(K){
+  var RD=K.RD, short=K.rep.short;
+  K.L1=[]; K.L2a=[]; K.L2b=[]; K.L3=[];
+  Object.keys(K.focus).forEach(function(aid){
+    var f=K.cf[aid]||{}, upd=f.upd||"", nd=f.noteDate||"", note=f.note||"";
+    var fut=note? noteDates(note, nd).filter(function(x){return x.date>nd;}) : [];
+    var followNote=fut.length?fut[0].date:"";
+    var po=fut.filter(function(x){return x.po;}); var poDate=po.length?po[0].date:"";
+    var my=K.deals.filter(function(d){return d.accId===aid && d.open;});
+    var dfol=my.map(function(d){return d.follow;}).filter(Boolean).sort();
+    var follow=followNote || (dfol.filter(function(x){return !nd||x>=nd;})[0]||"");
+    var src=followNote?"note":(follow?"deal":"");
+    var nothingSince=!upd||!nd||upd<=nd;
+    var j={ upd:upd, follow:follow, src:src, poDate:poDate, ov:openvFy(K,aid), best:bestStatus(K,aid) };
+    /* red flag */
+    var nonRel=fut.filter(function(x){return !x.rel && x.date<RD;});
+    if(!upd){ j.rf="No Zoho update: "+short+" has logged no call, meeting or task at the account"; j.rfKind=0; }
+    else if(nonRel.length && followNote && followNote<RD && nothingSince){ j.rf="Date passed: "+(f.noteKind||"note")+" of "+fmt(nd)+' said "'+trunc(nonRel[0].sent,110)+'" ('+fmt(nonRel[0].date)+"); nothing newer"; j.rfKind=1; }
+    else if(dn(RD)-dn(upd)>30){ j.rf="No update for "+(dn(RD)-dn(upd))+" days (last "+fmt(upd)+", "+(f.updKind||"call")+")"; j.rfKind=2; }
+    else { j.rf=""; j.rfKind=9; }
+    /* warnings */
+    var w=[], lam=f.lastAnsOrMeet;
+    if(j.best==="No open deal") w.push("No open Knimbus deal closing this FY in Zoho");
+    if(j.best==="At risk"||j.best==="Fix now") w.push("Best deal is "+j.best);
+    if(!lam) w.push("No answered call or meeting logged"); else if(dn(RD)-dn(lam)>30) w.push("No answered call or meeting for "+(dn(RD)-dn(lam))+" days (last "+fmt(lam)+")");
+    j.warn=w;
+    /* Zoho fixes */
+    var fixes=[], fs=[];
+    my.forEach(function(d){
+      if(d.follow && (d.follow<RD || (nd && d.follow<nd))){ fixes.push("Deal Follow-up Date "+fmt(d.follow)+" is out of date: set the next date"+(followNote&&followNote>=RD?" ("+fmt(followNote,1)+", from your "+fmt(nd,1)+" note)":"")); fs.push("Deal follow-up date out of date"); }
+      if(d.month==="Overdue"){ fixes.push("Closing date "+fmt(d.close)+" has passed ("+d.deal+"): set a real date or close the deal"); fs.push("Closing date passed"); }
+    });
+    K.tasks.forEach(function(t){ if(t.accId===aid && t.due && t.due<RD && ["completed","closed"].indexOf(lc(t.status))<0){ fixes.push("Task '"+trunc(t.text,50)+"' was due "+fmt(t.due,1)+": close it or move it"); fs.push("Task overdue"); } });
+    K.events.forEach(function(e){ if(e.accId===aid && e.start && e.start<RD && !e.updated && !e.note && e.created<=e.start){ fixes.push("Meeting of "+fmt(e.start,1)+" not updated: log what happened"); fs.push("Meeting not updated"); } });
+    var hasFuture=(follow&&follow>=RD)||dfol.some(function(x){return x>=RD;});
+    if(upd && !hasFuture){ fixes.push("No next follow-up date in the latest note or the deal: set one in Zoho"); fs.push("No next follow-up date"); }
+    j.fixes=fixes.filter(function(v,i,a){return a.indexOf(v)===i;}); j.fs=fs.filter(function(v,i,a){return a.indexOf(v)===i;});
+    j.hasFuture=hasFuture;
+    K.j[aid]=j;
+    /* action lists */
+    var quiet=upd?dn(RD)-dn(upd):null, stale=quiet===null||quiet>30;
+    var dueTask=K.tasks.filter(function(t){return t.accId===aid && t.due===RD && ["completed","closed"].indexOf(lc(t.status))<0;});
+    var dueMeet=K.events.filter(function(e){return e.accId===aid && e.start===RD;});
+    var monthClose=K.open.filter(function(d){return d.accId===aid && d.close && d.close.substring(0,7)===RD.substring(0,7) && d.close>=RD;});
+    var also=j.fixes.filter(function(x){return x.indexOf("No next follow-up")!==0;}).join("; ");
+    if(stale && !hasFuture && !dueTask.length && !dueMeet.length && !monthClose.length){
+      var lhf=[]; if(my.length && j.ov>0) lhf.push("open deal this FY ("+lakh(j.ov)+")");
+      if(K.rep.projection.indexOf(aid)>=0) lhf.push("in the projection sheet");
+      var g=K.group[aid]; if(HOT.indexOf(g)>=0) lhf.push("last remark "+g.toLowerCase());
+      var row={ aid:aid, why: lhf.length?"Low hanging fruit: "+lhf.join(", "):"Fresh call", todo: upd?"Fresh call: nothing logged for "+quiet+" days":"First call: introduce Knimbus and log it in Zoho",
+        date: follow&&follow<RD?follow:"", also:also, k1:-j.ov, k2:-(quiet||99999) };
+      (lhf.length?K.L2a:K.L2b).push(row); return;
+    }
+    var why=[], todo=[], date="", kind=9;
+    if(follow && follow<RD && src && nothingSince && !stale){ why.push(src==="note"?"Follow-up missed: due "+fmt(follow,1)+" (your "+fmt(nd,1)+" note), nothing logged since":"Follow-up missed: deal Follow-up Date "+fmt(follow,1)+", nothing logged since"); todo.push("Call today and log the outcome in Zoho"); date=follow; kind=0; }
+    else if(follow===RD){ why.push(src==="note"?"Follow-up due today (your "+fmt(nd,1)+" note)":"Follow-up due today (deal Follow-up Date)"); todo.push("Call as planned and log the outcome in Zoho"); date=follow; kind=1; }
+    dueTask.forEach(function(t){ why.push("Task due today: "+trunc(t.text,60)); todo.push("Do the task and close it in Zoho"); kind=Math.min(kind,1); date=date||RD; });
+    dueMeet.forEach(function(){ why.push("Meeting today"); todo.push("Meet as planned and log the outcome in Zoho"); kind=Math.min(kind,1); date=date||RD; });
+    if(poDate && poDate.substring(0,7)===RD.substring(0,7) && !stale){
+      if(poDate<RD && nothingSince){ why.push("Closure expected this month: PO or payment was due "+fmt(poDate,1)+" (your "+fmt(nd,1)+" note), nothing logged since"); todo=["Call for the PO or payment status today and log it in Zoho"]; }
+      else { why.push("Closure expected this month: PO or payment by "+fmt(poDate,1)+" (your "+fmt(nd,1)+" note)"); todo.push("Push for the PO or payment before "+fmt(poDate,1)); }
+      date=date||poDate; kind=Math.min(kind,2);
+    } else if(monthClose.length && kind===9){
+      var mc=monthClose.sort(function(a,b){return a.close<b.close?-1:1;})[0];
+      why.push("Closure expected this month: PO or payment by "+fmt(mc.close,1)+" (deal closing date)"); todo.push("Push for the PO or payment before "+fmt(mc.close,1)); date=mc.close; kind=2;
+    }
+    if(why.length){ K.L1.push({ aid:aid, why:why.join("; "), todo:todo.filter(function(v,i,a){return a.indexOf(v)===i;}).join("; "), date:date, also:also, k1:kind, k2:date||RD, k3:-j.ov }); return; }
+    if(j.fixes.length || (stale && hasFuture)){
+      var ws=[], ts=[];
+      if(stale && hasFuture && upd){ ws.push("Quiet "+quiet+" days"+(follow?"; next call "+fmt(follow,1):"")); ts.push("No update for "+quiet+" days"+(follow?"; your note set the next call for "+fmt(follow,1)+": log a check-in call or confirm the date":": log a check-in call")); }
+      K.L3.push({ aid:aid, why:ws.concat(j.fs).join("; "), todo:ts.concat(j.fixes).join("; "), date:follow||"", also:"", k1:-j.ov, k2:(K.acc[aid]||{}).name||"" });
+    }
+  });
+  K.L1.sort(function(a,b){ return a.k1-b.k1 || (a.k2<b.k2?-1:a.k2>b.k2?1:0) || a.k3-b.k3; });
+  [K.L2a,K.L2b].forEach(function(L){ L.sort(function(a,b){ return a.k1-b.k1 || a.k2-b.k2; }); });
+  K.L3.sort(function(a,b){ var x=a.why==="No next follow-up date"?1:0, y=b.why==="No next follow-up date"?1:0; return x-y || a.k1-b.k1 || (a.k2<b.k2?-1:1); });
+}
+
+/* =====================================================================
+   Render
+   ===================================================================== */
+var TABS=[["today","Action Items for Today"],["flags","Red Flags & Warnings"],["focus","Focus Accounts"],["deals","Open Deals"],["pay","Payments"],["how","How it works"]];
+var TABLES={};
+function nm(K,aid){ return (K.acc[aid]||{}).name || aid; }
+function accLink(K,aid){ return '<a href="'+CRM_ACC_URL+aid+'" target="_blank">'+esc(nm(K,aid))+"</a>"; }
+function pill(l){ if(!l) return ""; var c=l==="At risk"?"At":(l==="Fix now"?"Fix":l); return '<span class="pill p-'+c+'">'+esc(l)+"</span>"; }
+
+function tile(k,v,s,cls){ return '<div class="tile '+(cls||"")+'"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="s">'+s+"</div></div>"; }
+
+function render(){
+  var K=STATE.K, rep=K.rep, RD=K.RD;
+  var dp=K.open.filter(function(d){return d.line==="Knimbus DP New" && d.month!=="Later";});
+  var rec=K.pay.filter(function(p){return p.counted==="Yes" && p.line==="Knimbus DP New";}).reduce(function(s,p){return s+p.pre;},0);
+  var pipe=dp.reduce(function(s,d){return s+d.openv;},0);
+  var likely=dp.filter(function(d){return d.label==="Likely";});
+  var likV=likely.reduce(function(s,d){return s+d.openv;},0);
+  var wtd=dp.reduce(function(s,d){return s+d.openv*d.lik;},0);
+  var focusIds=Object.keys(K.focus);
+  var reds=focusIds.filter(function(a){return K.j[a].rf;});
+  var later=K.open.filter(function(d){return d.month==="Later";});
+  var fix=dp.filter(function(d){return d.month==="Overdue"||d.month==="No date";});
+  var pct=rep.target?Math.round((rec+likV)/rep.target*100):0;
+  $("tiles").innerHTML =
+    tile("Target FY 2026-27", lakh(rep.target), "Knimbus DP new business, pre-GST") +
+    tile("Received", lakh(rec), K.pay.filter(function(p){return p.counted==="Yes";}).length+" payments this FY (April receipts left out)", "green") +
+    tile("Gap", lakh(Math.max(rep.target-rec,0)), "Target minus received") +
+    tile("Open pipeline this FY", lakh(pipe), dp.length+" deals closing by 31 Mar 2027, overdue included. Weighted "+lakh(wtd)) +
+    tile("Likely to close", lakh(likV), likely.length+" deals at 50%+ likelihood", "green") +
+    tile("Received + likely", pct+"%", lakh(rec+likV)+" of "+lakh(rep.target), pct>=100?"green":(pct>=60?"amber":"red")) +
+    tile("Focused accounts", focusIds.length, Object.keys(K.removed).length+" out of focus"+(rep.coOwner?", "+Object.keys(K.coown).length+" co-owned":"")) +
+    tile("Red flags", reds.length, "Focused accounts with no recent Zoho update by "+rep.short, "red") +
+    tile("Fix in Zoho", lakh(fix.reduce(function(s,d){return s+d.openv;},0)), fix.length+" deals with a closing date passed or missing. "+later.length+" deals close after 31 Mar 2027", "amber");
+
+  var tabs=$("tabs"), panels=$("panels");
+  if(!tabs.innerHTML){
+    TABS.forEach(function(t,i){
+      var b=document.createElement("button"); b.textContent=t[1]; b.dataset.tab=t[0]; if(!i) b.className="on";
+      b.onclick=function(){ Array.prototype.forEach.call(tabs.children,function(x){x.className=x===b?"on":"";}); Array.prototype.forEach.call(panels.children,function(p){p.className="panel"+(p.id==="p-"+t[0]?" on":"");}); };
+      tabs.appendChild(b);
+      var p=document.createElement("div"); p.id="p-"+t[0]; p.className="panel"+(i?"":" on"); panels.appendChild(p);
+    });
+  }
+  TABLES={};
+  /* Action Items */
+  var listed={}; K.L1.concat(K.L2a,K.L2b,K.L3).forEach(function(x){listed[x.aid]=1;});
+  var aiCols=[["#",""],["Institute","",1],["Why it is on the list"],["Date"],["What to do"],["Latest Zoho update"],["Also fix in Zoho"]];
+  function aiRows(L){ return L.map(function(it,i){ var f=K.cf[it.aid]||{}; return [i+1, it.aid, it.why, fmt(it.date), it.todo, (f.upd?fmt(f.upd)+": ":"")+trunc(f.updText||"Nothing logged in Zoho",160), it.also]; }); }
+  $("p-today").innerHTML =
+    '<p class="note">Action items for '+fmt(RD)+'. Each focused account appears in one list at most. '+(focusIds.length-Object.keys(listed).length)+' focused accounts have nothing due today.</p>' +
+    "<h2>1 Follow up today ("+K.L1.length+")</h2><p class=\"note\">A follow-up date in the latest note (or the deal's Follow-up Date) is today or passed with nothing logged since; a task or meeting due today; or a closure expected this month.</p>" + table("t1",aiCols,aiRows(K.L1)) +
+    "<h2>2 New Touch: fresh calling ("+(K.L2a.length+K.L2b.length)+")</h2><p class=\"note\">Nothing logged by "+rep.short+" for over 30 days (or ever) and no later follow-up date set. Low hanging fruit first: an open deal this FY, the projection sheet, or a positive last remark.</p>" +
+      "<h2 style='font-size:13px'>Low hanging fruit ("+K.L2a.length+")</h2>" + table("t2a",aiCols,aiRows(K.L2a)) + "<h2 style='font-size:13px'>Others ("+K.L2b.length+")</h2>" + table("t2b",aiCols,aiRows(K.L2b)) +
+    "<h2>3 Zoho update needed ("+K.L3.length+")</h2><p class=\"note\">The rest that need a fix in Zoho: deal follow-up date out of date, closing date passed, task overdue, meeting not updated, or no next follow-up date anywhere.</p>" + table("t3",aiCols,aiRows(K.L3));
+  /* Red flags & warnings */
+  var rfIds=reds.sort(function(a,b){ return K.j[a].rfKind-K.j[b].rfKind || K.j[b].ov-K.j[a].ov || (nm(K,a)<nm(K,b)?-1:1); });
+  var wIds=focusIds.filter(function(a){return !K.j[a].rf && K.j[a].warn.length;}).sort(function(a,b){return K.j[b].ov-K.j[a].ov;});
+  $("p-flags").innerHTML =
+    "<h2>Red flags ("+rfIds.length+")</h2><p class=\"note\">A focused account where "+rep.short+" has logged no call, meeting or task; the last update is over 30 days old; or the latest note named a date that has passed with nothing newer.</p>" +
+    table("rf",[["Institute","",1],["Focus category"],["What is wrong"],["Open value this FY","num"],["Latest remark"]], rfIds.map(function(a){ var f=K.cf[a]||{}; return [a, K.focus[a], K.j[a].rf, lakh(K.j[a].ov), (f.remarkDate?fmt(f.remarkDate)+": ":"")+trunc(f.remark,200)]; })) +
+    "<h2>Warning signs ("+wIds.length+")</h2><p class=\"note\">Focused accounts that are not red flags but have no open deal this FY, a best deal At risk or Fix now, or no answered call or meeting for 30+ days.</p>" +
+    table("wa",[["Institute","",1],["Focus category"],["Warning signs"],["Best deal"],["Open value this FY","num"]], wIds.map(function(a){ return [a, K.focus[a], K.j[a].warn.join("; "), K.j[a].best, lakh(K.j[a].ov)]; }));
+  /* Focus accounts */
+  var fIds=focusIds.sort(function(a,b){return K.j[b].ov-K.j[a].ov || (nm(K,a)<nm(K,b)?-1:1);});
+  var remIds=Object.keys(K.removed).sort(function(a,b){return K.removed[a][2]-K.removed[b][2] || (nm(K,a)<nm(K,b)?-1:1);});
+  $("p-focus").innerHTML =
+    "<h2>Focused accounts ("+fIds.length+")</h2>" +
+    table("fa",[["Focus category"],["Institute","",1],["Owner"],["Best deal"],["Open value this FY","num"],["Remark group"],["Last answered call"],["Latest Zoho update"],["RED FLAG"]], fIds.map(function(a){ var f=K.cf[a]||{}; return [K.focus[a], a, (K.acc[a]||{}).owner, K.j[a].best, lakh(K.j[a].ov), K.group[a], fmt(f.lastContact), (f.upd?fmt(f.upd)+": ":"")+trunc(f.updText||"Nothing logged in Zoho",140), K.j[a].rf]; })) +
+    "<details><summary>Removed from focus ("+remIds.length+")</summary>" + table("rm",[["Would have been"],["Institute","",1],["Why removed"]], remIds.map(function(a){ return [K.removed[a][0], a, K.removed[a][1]]; })) + "</details>" +
+    (rep.coOwner ? "<details><summary>Co-owned with Ashish Kumar ("+Object.keys(K.coown).length+")</summary>" + table("co",[["Would be focused as"],["Institute","",1]], Object.keys(K.coown).map(function(a){return [K.coown[a]||"", a];})) + "</details>" : "");
+  /* Open deals */
+  var od=K.open.slice().sort(function(a,b){return b.openv-a.openv;});
+  $("p-deals").innerHTML = "<h2>Open deals ("+od.length+")</h2><p class=\"note\">Deal Type New or Upgrade, not lost, paid or renewal notice"+(rep.dropDefault?", Knimbus Default deals left out":"")+". Month and status come from the Closing Date.</p>" +
+    table("od",[["Account","",1],["Deal"],["Line"],["Stage"],["Open value","num"],["Closing date"],["Month"],["CRM %","num"],["Remark group"],["Likelihood","num"],["Status"]],
+      od.map(function(d){ return [d.accId, '<a href="'+CRM_DEAL_URL+d.id+'" target="_blank">'+esc(d.deal)+"</a>", d.line, d.stage, lakh(d.openv), fmt(d.close), d.month, Math.round(d.prob*100)+"%", d.group, Math.round(d.lik*100)+"%", pill(d.label)]; }), [1,10]);
+  /* Payments */
+  $("p-pay").innerHTML = "<h2>Payments this FY ("+K.pay.length+")</h2>" +
+    table("pm",[["Account","",1],["Deal"],["Stage"],["Received date"],["Pre-GST value","num"],["Counted?"]], K.pay.map(function(p){ return [p.accId, p.deal, p.stage, fmt(p.pdate), lakh(p.pre), p.counted]; }));
+  /* How it works */
+  $("p-how").innerHTML = "<h2>How it works</h2><p class=\"note\">Live from Zoho each time you open or refresh. Same rules as the Excel report kit:</p><ul class=\"note\">" +
+    "<li><b>Focus:</b> Knimbus product deal (open, not Knimbus Default, closing by 31 Mar 2027"+(rep.kpdAnyPast?", overdue included, with activity since 1 Apr 2026":", from 1 Apr 2026")+"), Private or Deemed University, Bucket 1-3"+(rep.projection.length?", projection sheet, GIST account":"")+".</li>" +
+    "<li><b>Out of focus:</b> existing Knimbus clients (a deal at an order, payment or renewal stage closing this FY"+(rep.existingSubEnd?", or a subscription ending after 1 Apr 2026":"")+"), renewal accounts (any Renewal deal), and accounts closed lost this FY with no open deal closing by 31 Mar 2027"+(rep.coOwner?". Accounts co-owned with Ashish Kumar are listed separately.":".")+"</li>" +
+    "<li><b>Likelihood</b> = remark-group probability × last-contact factor (answered call within 7 days ×1.15, over 30 days ×0.55, none ×0.5), capped at 95%. Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10% or closing date passed or missing.</li>" +
+    "<li><b>Remark group:</b> read automatically from the words of the latest call remark (PO promised, Approval in progress, Positive, Evaluating, Not this FY, Not interested; Stalled if the remark is over 60 days old; otherwise Early contact). The Excel report uses a person's reading, so a few groups can differ.</li>" +
+    "<li><b>Red flag:</b> no call, meeting or task by "+rep.short+"; last update over 30 days ago; or the latest note named a date that has passed with nothing newer.</li>" +
+    "<li><b>Received</b> = Payment Received, Part or Short Payment deals paid this FY, pre-GST (TI base amount); April receipts are left out.</li></ul>";
+}
+
+function table(id, cols, rows, numCols){
+  TABLES[id]={cols:cols, rows:rows};
+  var K=STATE.K;
+  var h='<div class="bar"><input placeholder="Search…" oninput="filterTable(\''+id+'\',this.value)"><button onclick="exportCsv(\''+id+'\')">Export CSV</button><span class="muted">'+rows.length+' rows</span></div><div class="tbl"><table id="'+id+'"><thead><tr>';
+  cols.forEach(function(c,i){ h+='<th class="'+(c[1]||"")+'" onclick="sortTable(\''+id+'\','+i+')">'+esc(c[0])+"</th>"; });
+  h+="</tr></thead><tbody>";
+  rows.forEach(function(r){ h+="<tr>"+r.map(function(v,i){ var c=cols[i]; var html = c[2] ? accLink(K,v) : (typeof v==="string" && v.indexOf("<")===0 ? v : esc(v)); return '<td class="'+(c[1]||"")+'">'+html+"</td>"; }).join("")+"</tr>"; });
+  return h+"</tbody></table></div>";
+}
+function filterTable(id,q){ q=lc(q); Array.prototype.forEach.call($(id).tBodies[0].rows,function(tr){ tr.style.display = !q || lc(tr.textContent).indexOf(q)>=0 ? "" : "none"; }); }
+function sortTable(id,col){
+  var tb=$(id).tBodies[0], rows=Array.prototype.slice.call(tb.rows), dir=$(id).dataset.sc==col&&$(id).dataset.sd==="1"?-1:1;
+  function key(tr){ var t=tr.cells[col].textContent.trim(); var m=t.match(/^₹([\d.]+) (L|Cr)$/); if(m) return +m[1]*(m[2]==="Cr"?100:1); if(/^-?\d+(\.\d+)?%?$/.test(t)) return parseFloat(t); return lc(t); }
+  rows.sort(function(a,b){ var x=key(a),y=key(b); return (x<y?-1:x>y?1:0)*dir; });
+  rows.forEach(function(r){tb.appendChild(r);}); $(id).dataset.sc=col; $(id).dataset.sd=dir===1?"1":"0";
+}
+function exportCsv(id){
+  var t=TABLES[id], K=STATE.K;
+  var lines=[t.cols.map(function(c){return c[0];})].concat(t.rows.map(function(r){ return r.map(function(v,i){ if(t.cols[i][2]) return nm(K,v); return String(v==null?"":v).replace(/<[^>]+>/g,""); }); }));
+  var csv=lines.map(function(r){ return r.map(function(v){ v=String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; }).join(","); }).join("\n");
+  var a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv"})); a.download=STATE.rep.short+"_"+id+"_"+STATE.K.RD+".csv"; a.click();
+}
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+REPS.forEach(function(r,i){ var o=document.createElement("option"); o.value=i; o.textContent=r.name; $("rep").appendChild(o); });
+$("rep").onchange=function(){ STATE.rep=REPS[+this.value]; load(); };
+$("refresh").onclick=load;
+ZOHO.embeddedApp.on("PageLoad", function(){ load(); });
 ZOHO.embeddedApp.init();
-
-
-/* =========================================================
-   LOAD REPORT
-   ========================================================= */
-
-function loadReport() {
-
-    var button =
-        document.getElementById(
-            "refreshButton"
-        );
-
-    var report =
-        document.getElementById(
-            "report"
-        );
-
-
-    button.disabled = true;
-
-    button.innerText =
-        "Loading...";
-
-
-    report.innerHTML =
-        '<div class="loading">' +
-        'Loading report from Zoho CRM...' +
-        '</div>';
-
-
-    console.log(
-        "======================================"
-    );
-
-    console.log(
-        "CALLING PYTHON FUNCTION"
-    );
-
-    console.log(
-        "Function API Name: account_owner_report_reader"
-    );
-
-    console.log(
-        "======================================"
-    );
-
-
-    /*
-       Standalone Function arguments
-    */
-
-    var req_data = {
-
-        "arguments":
-            JSON.stringify({})
-
-    };
-
-
-    console.log(
-        "REQUEST DATA:",
-        req_data
-    );
-
-
-    /*
-       Execute the lightweight reader function
-       (reads the cache written by the scheduled writer function)
-    */
-
-    ZOHO.CRM.FUNCTIONS.execute(
-
-        "account_owner_report_reader",
-
-        req_data
-
-    )
-
-    .then(
-
-        function(response) {
-
-            console.log(
-                "======================================"
-            );
-
-            console.log(
-                "FULL ZOHO FUNCTION RESPONSE"
-            );
-
-            console.log(
-                "======================================"
-            );
-
-            console.log(
-                response
-            );
-
-
-            try {
-
-                console.log(
-                    "RESPONSE JSON:"
-                );
-
-                console.log(
-                    JSON.stringify(
-                        response,
-                        null,
-                        2
-                    )
-                );
-
-            }
-            catch (jsonError) {
-
-                console.error(
-                    "Could not stringify response:",
-                    jsonError
-                );
-
-            }
-
-
-            processResponse(response);
-
-        }
-
-    )
-
-    .catch(
-
-        function(error) {
-
-            console.error(
-                "======================================"
-            );
-
-            console.error(
-                "PYTHON FUNCTION ERROR"
-            );
-
-            console.error(
-                error
-            );
-
-            console.error(
-                "======================================"
-            );
-
-
-            var errorMessage =
-                "Unable to load Python report.";
-
-
-            try {
-
-                errorMessage =
-                    JSON.stringify(
-                        error,
-                        null,
-                        2
-                    );
-
-            }
-            catch (e) {
-
-                errorMessage =
-                    String(error);
-
-            }
-
-
-            report.innerHTML =
-
-                '<div class="error">' +
-
-                '<b>Unable to load Python report.</b>' +
-
-                '<br><br>' +
-
-                '<pre style="white-space:pre-wrap;">' +
-
-                escapeHtml(
-                    errorMessage
-                ) +
-
-                '</pre>' +
-
-                '</div>';
-
-        }
-
-    )
-
-    .finally(
-
-        function() {
-
-            button.disabled = false;
-
-            button.innerText =
-                "Refresh Report";
-
-        }
-
-    );
-
-}
-
-
-/* =========================================================
-   PROCESS ZOHO FUNCTION RESPONSE
-   ========================================================= */
-
-function processResponse(response) {
-
-    console.log("======================================");
-    console.log("PROCESSING RESPONSE");
-    console.log("======================================");
-
-    console.log("FULL RESPONSE:");
-    console.log(response);
-
-
-    /*
-       -------------------------------------------------------
-       Find the Python output anywhere inside the
-       Zoho response object.
-       -------------------------------------------------------
-    */
-
-    function findPythonOutput(obj, path, depth) {
-
-        if (depth > 10) {
-            return null;
-        }
-
-        if (
-            obj === null ||
-            obj === undefined
-        ) {
-            return null;
-        }
-
-
-        if (typeof obj === "string") {
-
-            var text = obj.trim();
-
-            try {
-
-                var parsed =
-                    JSON.parse(text);
-
-                var result =
-                    findPythonOutput(
-                        parsed,
-                        path + " [parsed]",
-                        depth + 1
-                    );
-
-                if (result) {
-                    return result;
-                }
-
-            }
-            catch (e) {
-                // Not JSON - continue
-            }
-
-
-            // No longer looking for HTML table text - the payload is
-            // now structured JSON with an "owners" array.
-            return null;
-        }
-
-
-        if (
-            typeof obj === "object"
-        ) {
-
-            if (
-                Array.isArray(obj.owners)
-            ) {
-
-                return {
-                    data: obj,
-                    source: path + ".owners"
-                };
-
-            }
-
-
-            var priorityKeys = [
-                "output",
-                "details",
-                "result",
-                "response",
-                "data"
-            ];
-
-
-            for (
-                var i = 0;
-                i < priorityKeys.length;
-                i++
-            ) {
-
-                var key =
-                    priorityKeys[i];
-
-
-                if (
-                    obj[key] !== undefined &&
-                    obj[key] !== null
-                ) {
-
-                    var found =
-                        findPythonOutput(
-                            obj[key],
-                            path + "." + key,
-                            depth + 1
-                        );
-
-                    if (found) {
-                        return found;
-                    }
-
-                }
-
-            }
-
-
-            var keys =
-                Object.keys(obj);
-
-
-            for (
-                var j = 0;
-                j < keys.length;
-                j++
-            ) {
-
-                var currentKey =
-                    keys[j];
-
-
-                if (
-                    priorityKeys.indexOf(
-                        currentKey
-                    ) !== -1
-                ) {
-                    continue;
-                }
-
-
-                var result =
-                    findPythonOutput(
-                        obj[currentKey],
-                        path + "." + currentKey,
-                        depth + 1
-                    );
-
-
-                if (result) {
-                    return result;
-                }
-
-            }
-
-        }
-
-
-        return null;
-    }
-
-
-    var found =
-        findPythonOutput(
-            response,
-            "response",
-            0
-        );
-
-
-    console.log(
-        "PYTHON OUTPUT SEARCH RESULT:"
-    );
-
-    console.log(found);
-
-
-    if (!found) {
-
-        showProcessingError(
-            "Python function response received, but the HTML table was not found.",
-            response
-        );
-
-        return;
-
-    }
-
-
-    var data =
-        found.data;
-
-
-    console.log(
-        "FINAL PYTHON DATA:"
-    );
-
-    console.log(data);
-
-
-    if (
-        data &&
-        data.status === "error"
-    ) {
-
-        showProcessingError(
-            "Python function returned an error.",
-            data
-        );
-
-        return;
-
-    }
-
-
-    if (
-        !data ||
-        !Array.isArray(data.owners)
-    ) {
-
-        showProcessingError(
-            "Python function output was found, but no owner data was present.",
-            data
-        );
-
-        return;
-
-    }
-
-
-    displayReport(data);
-
-}
-
-
-/* =========================================================
-   DISPLAY REPORT
-   ========================================================= */
-
-function displayReport(data) {
-
-    console.log("======================================");
-    console.log("DISPLAY REPORT");
-    console.log("======================================");
-
-    console.log(data);
-
-
-    lastReportData = data;
-
-
-    document.getElementById("report").innerHTML =
-        '<div class="success">Report loaded successfully.</div>' +
-        '<div class="table-wrapper" id="tableWrapper"></div>';
-
-
-    renderReport();
-
-
-    var updatedLabel = data.generated_time
-        ? data.generated_time
-        : new Date().toLocaleString("en-IN");
-
-    document.getElementById("lastUpdated").innerText =
-        "Last Updated: " + updatedLabel;
-
-    console.log("REPORT DISPLAYED SUCCESSFULLY");
-
-}
-
-
-/* =========================================================
-   RENDER REPORT (summary cards + table) FROM CACHED JSON
-
-   Called on initial load AND whenever the FY toggle changes -
-   no re-fetch needed, since both deal-year variants are already
-   present in lastReportData.
-   ========================================================= */
-
-function renderReport() {
-
-    if (!lastReportData) {
-        return;
-    }
-
-    var data = lastReportData;
-    var dealKey = (currentFyMode === "fy") ? "deals_fy" : "deals_all";
-
-    // ---- Summary cards ----
-
-    var totalAccounts = Number(data.total_accounts || 0);
-
-    var accountsWithDeal = (currentFyMode === "fy")
-        ? Number(data.unique_accounts_with_deal_fy || 0)
-        : Number(data.unique_accounts_with_deal_all || 0);
-
-    document.getElementById("totalAccounts").innerText = formatNumber(totalAccounts);
-    document.getElementById("accountsWithDeals").innerText = formatNumber(accountsWithDeal);
-    document.getElementById("accountsWithoutDeals").innerText = formatNumber(totalAccounts - accountsWithDeal);
-    document.getElementById("touchedAccounts").innerText = formatNumber(data.accounts_with_owner_calls);
-
-    // ---- Table ----
-
-    var ownedStages = data.ordered_stages || [];
-
-    var html = '<table class="report-table">';
-
-    html += "<thead><tr>";
-    html += '<th rowspan="2">Account Owner</th>';
-    html += '<th rowspan="2">Total Accounts</th>';
-    html += '<th colspan="3" class="section-header">Activity Aging</th>';
-    html += '<th rowspan="2">Touched</th>';
-    html += '<th rowspan="2">Non-Touched</th>';
-    html += '<th rowspan="2">With Deal</th>';
-    html += '<th rowspan="2">No Deal</th>';
-
-    ownedStages.forEach(function(stage) {
-        html += '<th rowspan="2">' + escapeHtml(stage) + '</th>';
-    });
-
-    html += '</tr><tr>';
-    html += '<th>Last 30 Days</th><th>31-60 Days</th><th>60+ Days</th>';
-    html += '</tr></thead><tbody>';
-
-    function drillCell(count, category, ownerId) {
-        if (count && count > 0 && ownerId) {
-            return '<td class="drillable" data-cat="' + category + '">' + count + '</td>';
-        }
-        return '<td>' + count + '</td>';
-    }
-
-    (data.owners || []).forEach(function(owner) {
-
-        var deals = owner[dealKey] || { with_deal: 0, no_deal: 0, stages: {} };
-
-        html += '<tr>';
-        html += '<td class="owner" data-owner-id="' + escapeHtml(owner.owner_id || "") + '">' +
-            escapeHtml(owner.owner_name) + '</td>';
-        html += drillCell(owner.total_accounts, "total", owner.owner_id);
-        html += drillCell(owner.last_30, "last_30", owner.owner_id);
-        html += drillCell(owner.days_31_60, "days_31_60", owner.owner_id);
-        html += drillCell(owner.days_60_plus, "days_60_plus", owner.owner_id);
-        html += drillCell(owner.touched, "touched", owner.owner_id);
-        html += drillCell(owner.non_touched, "non_touched", owner.owner_id);
-        html += drillCell(deals.with_deal, "with_deal", owner.owner_id);
-        html += drillCell(deals.no_deal, "no_deal", owner.owner_id);
-
-        ownedStages.forEach(function(stage) {
-            var count = (deals.stages && deals.stages[stage]) || 0;
-            html += drillCell(count, "stage:" + stage, owner.owner_id);
-        });
-
-        html += '</tr>';
-    });
-
-    // ---- Grand total row ----
-
-    var grand = data.grand || {};
-    var grandDeals = grand[dealKey] || { with_deal: 0, no_deal: 0, stages: {} };
-
-    html += '<tr class="grand-total">';
-    html += '<td class="owner">Grand Total</td>';
-    html += '<td>' + (grand.total_accounts || 0) + '</td>';
-    html += '<td>' + (grand.last_30 || 0) + '</td>';
-    html += '<td>' + (grand.days_31_60 || 0) + '</td>';
-    html += '<td>' + (grand.days_60_plus || 0) + '</td>';
-    html += '<td>' + (grand.touched || 0) + '</td>';
-    html += '<td>' + (grand.non_touched || 0) + '</td>';
-    html += '<td>' + (grandDeals.with_deal || 0) + '</td>';
-    html += '<td>' + (grandDeals.no_deal || 0) + '</td>';
-
-    ownedStages.forEach(function(stage) {
-        var count = (grandDeals.stages && grandDeals.stages[stage]) || 0;
-        html += '<td>' + count + '</td>';
-    });
-
-    html += '</tr></tbody></table>';
-
-    document.getElementById("tableWrapper").innerHTML = html;
-
-    populateOwnerFilter();
-    attachDrilldownHandlers();
-
-    var ownerFilterEl = document.getElementById("ownerFilter");
-    if (ownerFilterEl) {
-        ownerFilterEl.value = "";
-    }
-
-}
-
-
-function setFyMode(mode) {
-
-    currentFyMode = mode;
-
-    var allBtn = document.getElementById("fyAllBtn");
-    var fyBtn = document.getElementById("fyFilteredBtn");
-
-    if (allBtn && fyBtn) {
-        allBtn.classList.toggle("active", mode === "all");
-        fyBtn.classList.toggle("active", mode === "fy");
-    }
-
-    renderReport();
-
-}
-
-
-/* =========================================================
-   OWNER FILTER
-   ========================================================= */
-
-/* =========================================================
-   DRILL-DOWN
-   ========================================================= */
-
-var drilldownLabels = {
-    "total": "Total Accounts",
-    "last_30": "Touched in Last 30 Days",
-    "days_31_60": "Touched 31-60 Days Ago",
-    "days_60_plus": "Touched 60+ Days Ago",
-    "touched": "Touched Accounts",
-    "non_touched": "Non-Touched Accounts",
-    "with_deal": "Accounts With Deal",
-    "no_deal": "Accounts Without Deal"
-};
-
-function attachDrilldownHandlers() {
-
-    var cells = document.querySelectorAll(".report-table td.drillable");
-
-    cells.forEach(function(cell) {
-
-        cell.onclick = function() {
-
-            var count = parseInt(cell.innerText, 10) || 0;
-
-            if (count === 0) {
-                return; // nothing to show
-            }
-
-            var row = cell.closest("tr");
-            var ownerCell = row ? row.querySelector("td.owner") : null;
-
-            var ownerId = ownerCell ? ownerCell.getAttribute("data-owner-id") : null;
-            var ownerName = ownerCell ? ownerCell.innerText.trim() : "";
-            var category = cell.getAttribute("data-cat");
-
-            if (!ownerId) {
-                return; // owner has no id on record, can't drill down
-            }
-
-            openDrilldown(ownerId, ownerName, category);
-        };
-
-    });
-
-}
-
-
-function categoryLabel(category) {
-
-    if (category.indexOf("stage:") === 0) {
-        return category.substring(6) + " Deals";
-    }
-
-    return drilldownLabels[category] || category;
-
-}
-
-
-function openDrilldown(ownerId, ownerName, category) {
-
-    var modal = document.getElementById("drilldownModal");
-    var title = document.getElementById("drilldownTitle");
-    var body = document.getElementById("drilldownBody");
-
-    var isDealCategory = (category === "with_deal" || category === "no_deal" || category.indexOf("stage:") === 0);
-    var fyLabel = isDealCategory ? ((currentFyMode === "fy") ? " (FY " + DEAL_YEAR_FILTER + ")" : " (All FY)") : "";
-    title.innerText = ownerName + " - " + categoryLabel(category) + fyLabel;
-    body.innerHTML = "Loading...";
-
-    modal.classList.add("open");
-
-    runDrilldownClientSide(ownerId, category)
-
-        .then(function(accounts) {
-
-            if (accounts.length === 0) {
-                body.innerHTML =
-                    '<div class="modal-empty">No matching accounts found.</div>';
-                return;
-            }
-
-            var listHtml = '<ul style="list-style:none;padding:0;">';
-            accounts.forEach(function(account) {
-                listHtml +=
-                    '<li class="drilldown-account-link" data-account-id="' +
-                    escapeHtml(account.id) + '" style="padding:6px 0;color:#1a73e8;cursor:pointer;">' +
-                    escapeHtml(account.name) +
-                    '</li>';
-            });
-            listHtml += "</ul>";
-
-            body.innerHTML = listHtml;
-
-            body.querySelectorAll(".drilldown-account-link").forEach(function(el) {
-                el.onclick = function() {
-                    ZOHO.CRM.UI.Record.open({
-                        Entity: "Accounts",
-                        RecordID: el.getAttribute("data-account-id")
-                    });
-                };
-            });
-
-        })
-
-        .catch(function(error) {
-
-            body.innerHTML =
-                '<div class="modal-empty">Failed to load accounts.</div>';
-
-            console.error("Drilldown error:", error);
-
-        });
-
-}
-
-
-/* =========================================================
-   CLIENT-SIDE DRILLDOWN (no Python function needed)
-
-   Runs the same accounts -> calls -> deals -> categorize logic
-   as the drilldown Python function, but directly from the widget
-   using ZOHO.CRM.API.searchRecord. Scoped to one owner's accounts,
-   so this stays fast even though it's client-side.
-   ========================================================= */
-
-function zohoSearchAll(module, criteria) {
-
-    // Paginated fetch using the confirmed-working page/per_page
-    // style, rather than page_token - no 10-second constraint here
-    // since this runs in the browser, not a serverless function.
-
-    return new Promise(function(resolve) {
-
-        var allRecords = [];
-        var page = 1;
-
-        function fetchPage() {
-
-            var searchPromise = criteria
-                ? ZOHO.CRM.API.searchRecord({
-                    Entity: module,
-                    Type: "criteria",
-                    Query: criteria,
-                    page: page,
-                    per_page: 200
-                })
-                : ZOHO.CRM.API.getAllRecords({
-                    Entity: module,
-                    sort_order: "asc",
-                    page: page,
-                    per_page: 200
-                });
-
-            searchPromise
-                .then(function(response) {
-
-                    if (response && response.data) {
-                        allRecords = allRecords.concat(response.data);
-                    }
-
-                    if (response && response.info && response.info.more_records === true && page < 100) {
-                        page++;
-                        fetchPage();
-                    } else {
-                        resolve(allRecords);
-                    }
-                })
-                .catch(function() {
-                    // searchRecord rejects on zero matches - treat as end of results
-                    resolve(allRecords);
-                });
-        }
-
-        fetchPage();
-    });
-}
-
-
-function lookupId(value) {
-    if (value && typeof value === "object") {
-        return String(value.id || "");
-    }
-    return String(value || "");
-}
-
-
-function parseDateSafe(value) {
-    if (!value) return null;
-    var d = new Date(value);
-    return isNaN(d.getTime()) ? null : d;
-}
-
-
-async function runDrilldownClientSide(ownerId, category) {
-
-    // ------------------------------------------------------------
-    // Accounts owned by this owner
-    // ------------------------------------------------------------
-
-    var accounts = await zohoSearchAll(
-        "Accounts",
-        "(Owner:equals:" + ownerId + ")"
-    );
-
-    var accountById = {};
-    accounts.forEach(function(a) {
-        if (a.id) {
-            accountById[String(a.id)] = { id: String(a.id), name: a.Account_Name || "" };
-        }
-    });
-
-    var accountIds = Object.keys(accountById);
-
-    if (accountIds.length === 0) {
-        return [];
-    }
-
-    // ------------------------------------------------------------
-    // Calls made by this owner
-    // ------------------------------------------------------------
-
-    var calls = await zohoSearchAll(
-        "Calls",
-        "(Owner:equals:" + ownerId + ")"
-    );
-
-    var latestCallByAccount = {};
-
-    calls.forEach(function(call) {
-        var whatId = lookupId(call.What_Id);
-        if (!whatId || !accountById[whatId]) return;
-
-        var callDate = parseDateSafe(call.Call_Start_Time);
-        if (!callDate) return;
-
-        if (!latestCallByAccount[whatId] || callDate > latestCallByAccount[whatId]) {
-            latestCallByAccount[whatId] = callDate;
-        }
-    });
-
-    // ------------------------------------------------------------
-    // Deals - fetch ALL org deals (matches the writer's own logic,
-    // which links via Account_Name regardless of deal owner), then
-    // filter client-side to this owner's accounts. No batching
-    // needed - browser JS has no 10-second execution limit.
-    // ------------------------------------------------------------
-
-    var allDeals = await zohoSearchAll("Deals", null);
-
-    var latestDealByAccount = {};
-
-    allDeals.forEach(function(deal) {
-
-        var accId = lookupId(deal.Account_Name);
-        if (!accId || !accountById[accId]) return;
-
-        if (currentFyMode === "fy") {
-            var dealYear = String(deal[DEAL_YEAR_FIELD] || "").trim();
-            if (dealYear !== DEAL_YEAR_FILTER) return;
-        }
-
-        var dealDate = parseDateSafe(deal.Modified_Time) || parseDateSafe(deal.Created_Time);
-        if (!dealDate) return;
-
-        var existing = latestDealByAccount[accId];
-        if (!existing || dealDate > existing.date) {
-            latestDealByAccount[accId] = { date: dealDate, stage: deal.Stage || "Unknown" };
-        }
-    });
-
-    // ------------------------------------------------------------
-    // Categorize
-    // ------------------------------------------------------------
-
-    var now = new Date();
-    var matches = [];
-
-    accountIds.forEach(function(accId) {
-
-        var account = accountById[accId];
-        var latestCall = latestCallByAccount[accId];
-        var latestDeal = latestDealByAccount[accId];
-
-        var touched = !!latestCall;
-        var agingBucket = null;
-
-        if (touched) {
-            var daysOld = (now - latestCall) / 86400000;
-            if (daysOld <= 30) agingBucket = "last_30";
-            else if (daysOld <= 60) agingBucket = "days_31_60";
-            else agingBucket = "days_60_plus";
-        }
-
-        var withDeal = !!latestDeal;
-        var stage = latestDeal ? latestDeal.stage : null;
-
-        var isMatch = false;
-
-        if (category === "total") isMatch = true;
-        else if (category === "touched") isMatch = touched;
-        else if (category === "non_touched") isMatch = !touched;
-        else if (["last_30", "days_31_60", "days_60_plus"].indexOf(category) !== -1) isMatch = (agingBucket === category);
-        else if (category === "with_deal") isMatch = withDeal;
-        else if (category === "no_deal") isMatch = !withDeal;
-        else if (category.indexOf("stage:") === 0) isMatch = withDeal && stage === category.substring(6);
-
-        if (isMatch) matches.push({ id: account.id, name: account.name });
-
-    });
-
-    matches.sort(function(a, b) { return a.name.toLowerCase().localeCompare(b.name.toLowerCase()); });
-
-    return matches;
-
-}
-
-
-function closeDrilldown() {
-    document.getElementById("drilldownModal").classList.remove("open");
-}
-
-
-function populateOwnerFilter() {
-
-    var select = document.getElementById("ownerFilter");
-
-    select.innerHTML = '<option value="">All Owners</option>';
-
-    var ownerCells = document.querySelectorAll(
-        ".report-table tbody tr:not(.grand-total) td.owner"
-    );
-
-    ownerCells.forEach(function(cell) {
-
-        var name = cell.innerText.trim();
-
-        var option = document.createElement("option");
-        option.value = name;
-        option.innerText = name;
-
-        select.appendChild(option);
-
-    });
-
-}
-
-
-function filterByOwner() {
-
-    var selected = document.getElementById("ownerFilter").value;
-
-    var rows = document.querySelectorAll(".report-table tbody tr");
-
-    rows.forEach(function(row) {
-
-        var isGrandTotal = row.classList.contains("grand-total");
-        var ownerCell = row.querySelector("td.owner");
-        var ownerName = ownerCell ? ownerCell.innerText.trim() : "";
-
-        if (!selected) {
-
-            row.style.display = "";
-
-        } else if (isGrandTotal) {
-
-            row.style.display = "none";
-
-        } else {
-
-            row.style.display = (ownerName === selected) ? "" : "none";
-
-        }
-
-    });
-
-
-    if (!selected) {
-
-        if (lastReportData) {
-
-            document.getElementById("totalAccounts").innerText =
-                formatNumber(lastReportData.total_accounts);
-
-            document.getElementById("accountsWithDeals").innerText =
-                formatNumber(lastReportData.unique_accounts_with_deal);
-
-            document.getElementById("accountsWithoutDeals").innerText =
-                formatNumber(
-                    Number(lastReportData.total_accounts || 0) -
-                    Number(lastReportData.unique_accounts_with_deal || 0)
-                );
-
-            document.getElementById("touchedAccounts").innerText =
-                formatNumber(lastReportData.accounts_with_owner_calls);
-
-        }
-
-        return;
-
-    }
-
-
-    var targetRow = Array.from(
-        document.querySelectorAll(".report-table tbody tr")
-    ).find(function(row) {
-
-        var cell = row.querySelector("td.owner");
-        return cell && cell.innerText.trim() === selected;
-
-    });
-
-
-    if (targetRow) {
-
-        var cells = targetRow.cells;
-
-        // Column order: Owner(0), Total(1), Last30(2), 31-60(3), 60+(4),
-        // Touched(5), Non-Touched(6), With Deal(7), No Deal(8), ...stages
-        var total = Number(cells[1].innerText) || 0;
-        var touched = Number(cells[5].innerText) || 0;
-        var withDeal = Number(cells[7].innerText) || 0;
-
-        document.getElementById("totalAccounts").innerText =
-            formatNumber(total);
-
-        document.getElementById("accountsWithDeals").innerText =
-            formatNumber(withDeal);
-
-        document.getElementById("accountsWithoutDeals").innerText =
-            formatNumber(total - withDeal);
-
-        document.getElementById("touchedAccounts").innerText =
-            formatNumber(touched);
-
-    }
-
-}
-
-
-/* =========================================================
-   ERROR DISPLAY
-   ========================================================= */
-
-function showProcessingError(
-    message,
-    data
-) {
-
-    var report =
-        document.getElementById(
-            "report"
-        );
-
-
-    var debugText = "";
-
-
-    try {
-
-        debugText =
-            JSON.stringify(
-                data,
-                null,
-                2
-            );
-
-    }
-
-    catch (e) {
-
-        debugText =
-            String(data);
-
-    }
-
-
-    report.innerHTML =
-
-        '<div class="error">' +
-
-        '<b>' +
-
-        escapeHtml(
-            message
-        ) +
-
-        '</b>' +
-
-        '<br><br>' +
-
-        '<b>Debug Response:</b>' +
-
-        '<pre style="' +
-        'white-space:pre-wrap;' +
-        'word-break:break-word;' +
-        'margin-top:10px;' +
-        '">' +
-
-        escapeHtml(
-            debugText
-        ) +
-
-        '</pre>' +
-
-        '</div>';
-
-
-    console.error(
-        message
-    );
-
-    console.error(
-        data
-    );
-
-}
-
-
-/* =========================================================
-   NUMBER FORMAT
-   ========================================================= */
-
-function formatNumber(value) {
-
-    if (
-        value === undefined ||
-        value === null ||
-        value === ""
-    ) {
-
-        return "0";
-
-    }
-
-
-    var number =
-        Number(value);
-
-
-    if (
-        isNaN(number)
-    ) {
-
-        return String(value);
-
-    }
-
-
-    return number.toLocaleString(
-        "en-IN"
-    );
-
-}
-
-
-/* =========================================================
-   HTML ESCAPE
-   ========================================================= */
-
-function escapeHtml(value) {
-
-    if (
-        value === undefined ||
-        value === null
-    ) {
-
-        return "";
-
-    }
-
-
-    return String(value)
-
-        .replace(
-            /&/g,
-            "&amp;"
-        )
-
-        .replace(
-            /</g,
-            "&lt;"
-        )
-
-        .replace(
-            />/g,
-            "&gt;"
-        )
-
-        .replace(
-            /"/g,
-            "&quot;"
-        )
-
-        .replace(
-            /'/g,
-            "&#039;"
-        );
-
-}
-
 </script>
-
 </body>
 </html>
