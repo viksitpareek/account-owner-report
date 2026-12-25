@@ -148,6 +148,17 @@ function coqlAll(q){
   return next();
 }
 function idList(ids){ return ids.map(function(x){return "'"+x+"'";}).join(","); }
+/* COQL allows at most 50 values inside one "in (...)", so look accounts up 50 at a time */
+function accountsById(ids){
+  var u=ids.filter(function(v,i,a){return a.indexOf(v)===i;}), chunks=[];
+  for(var i=0;i<u.length;i+=50) chunks.push(u.slice(i,i+50));
+  return chunks.reduce(function(p,c){
+    return p.then(function(out){
+      return coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where id in ("+idList(c)+")")
+        .then(function(r){ return out.concat(r); });
+    });
+  }, Promise.resolve([]));
+}
 
 /* ---------- dates written in notes ---------- */
 var MF="(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
@@ -225,7 +236,7 @@ function load(){
     coqlAll("select id, Call_Result, Call_Start_Time, Created_Time, Modified_Time, Description, Subject, What_Id from Calls where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Created_Time, Modified_Time, Description, Due_Date, Status, Subject, What_Id from Tasks where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
     coqlAll("select id, Created_Time, Modified_Time, Description, Event_Title, Start_DateTime, What_Id from Events where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
-    extraIds.length ? coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where id in ("+idList(extraIds)+")") : Promise.resolve([])
+    accountsById(extraIds)
   ];
   Promise.all(jobs).then(function(r){
     STATE.K = build(rep, today, { deals:r[0], accounts:r[1], org:r[2], renewals:r[3], calls:r[4], tasks:r[5], events:r[6], extra:r[7] });
