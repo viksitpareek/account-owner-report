@@ -127,15 +127,22 @@ function coqlPage(q){
   return ZOHO.CRM.CONNECTION.invoke(CONN, { url:DOMAIN+"/crm/v8/coql", method:"POST", param_type:2, parameters:{ select_query:q } })
     .then(function(r){ return (r && r.details && r.details.statusMessage) ? r.details.statusMessage : r; });
 }
+/* The Widget SDK runs COQL on API v2: at most 200 rows per call and 10,000 rows per query.
+   The connection route (API v8) allows 2,000 rows per call. */
 function coqlAll(q){
+  var size = ZOHO.CRM.API.coql ? 200 : 2000, maxRows = 10000;
   var out=[], off=0;
   function next(){
-    return coqlPage(q+" limit "+off+", 2000").then(function(r){
+    return coqlPage(q+" limit "+off+", "+size).then(function(r){
+      if (r && r.code && !r.data) throw new Error(r.code+": "+(r.message||"")+" ["+q.substring(0,60)+"…]");
       var data = (r && r.data) || [];
       out = out.concat(data);
       var more = r && r.info && r.info.more_records;
-      if (more && off < 8000) { off += 2000; return next(); }
+      if (more && off + 2*size <= maxRows) { off += size; return next(); }
       return out;
+    }, function(e){
+      var msg = e && (e.message || (e.data && e.data[0] && e.data[0].message) || JSON.stringify(e));
+      throw new Error(msg+" ["+q.substring(0,60)+"…]");
     });
   }
   return next();
