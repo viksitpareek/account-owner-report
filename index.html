@@ -71,6 +71,7 @@
 /* =====================================================================
    CONFIG - same rules as the Excel report kit (23 Dec 2026 version)
    ===================================================================== */
+var MODE     = "manager";                 // "manager" = pick any sales owner; "self" = the logged-in user sees only their own dashboard
 var DOMAIN   = "https://www.zohoapis.in";
 var CONN     = "zcrm";                    // only used if ZOHO.CRM.API.coql is not available
 var CRM_DEAL_URL = "https://crm.zoho.in/crm/org60015330561/tab/Potentials/";
@@ -236,7 +237,7 @@ function load(){
   var jobs = [
     coqlAll("select "+DF+" from Deals where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where Owner.id = '"+rep.id+"'"),
-    coqlAll("select id, Account_Name, Stage, Opportunity_Type, Closing_Date, Subscription_End_Date, Modified_Time from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
+    coqlAll("select id, Account_Name, Deal_Name, Owner, Expected_Business, Stage, Opportunity_Type, Closing_Date, Subscription_End_Date, Modified_Time, Closed_Lost_Reason, Closed_Lost_Description from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
     coqlAll("select id, Account_Name, Stage, Closing_Date from Deals where Opportunity_Type = 'Renewal'"),
     coqlAll("select id, Call_Result, Call_Start_Time, Created_Time, Modified_Time, Description, Subject, What_Id from Calls where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Created_Time, Modified_Time, Description, Due_Date, Status, Subject, What_Id from Tasks where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
@@ -257,7 +258,7 @@ function load(){
 function setStatus(t){ $("status").innerText=t; }
 
 function build(rep, RD, R){
-  var K = { rep:rep, RD:RD, acc:{}, deals:[], open:[], cf:{}, group:{}, focus:{}, removed:{}, coown:{}, j:{} };
+  var K = { rep:rep, RD:RD, acc:{}, deals:[], open:[], cf:{}, group:{}, focus:{}, removed:{}, coown:{}, j:{}, lost:{} };
   function addAcc(a){
     K.acc[a.id] = { id:a.id, name:a.Account_Name, owner:(a.Owner||{}).name||"", ownerId:(a.Owner||{}).id||"",
       sub:(a.Account_Sub_Type2||[]).join(", "), bucket:a.Bucket_Type||"", city:a.Billing_City||"", state:a.Billing_State||"",
@@ -369,7 +370,12 @@ function build(rep, RD, R){
       if(!hit && rep.existingSubEnd && se && se>FY0){ hit=true; why=st+" ("+(x.Opportunity_Type||"no type")+", subscription ends "+fmt(se)+")"; }
       if(hit) (existing[aid]=existing[aid]||[]).push(why);
     }
-    if((lc(st)==="closed lost"||lc(st)==="approval for close lost") && d10(x.Modified_Time)>=FY0) lostfy[aid]=1;
+    if((lc(st)==="closed lost"||lc(st)==="approval for close lost") && d10(x.Modified_Time)>=FY0){
+      lostfy[aid]=1;
+      var rs=x.Closed_Lost_Reason; rs=Array.isArray(rs)?rs.join(", "):(rs||"");
+      (K.lost[aid]=K.lost[aid]||[]).push({ id:x.id, deal:x.Deal_Name||"", owner:(x.Owner||{}).name||"", stage:st, eb:+x.Expected_Business||0,
+        date:d10(x.Modified_Time), type:x.Opportunity_Type||"", reason:rs, desc:x.Closed_Lost_Description||"" });
+    }
   });
   R.renewals.forEach(function(x){ var aid=(x.Account_Name||{}).id; (renewal[aid]=renewal[aid]||[]).push(x.Stage+" (Renewal, closing "+fmt(d10(x.Closing_Date))+")"); });
   var openByFy={}; K.open.forEach(function(d){ if(d.close && d.close<=FY1) openByFy[d.accId]=1; });
@@ -478,7 +484,7 @@ function judge(K){
 /* =====================================================================
    Render
    ===================================================================== */
-var TABS=[["today","Action Items for Today"],["flags","Red Flags & Warnings"],["fythis","Focused: deals this FY"],["fynext","Focused: deals next FY"],["pay","Payments"],["how","How it works"]];
+var TABS=[["today","Action Items for Today"],["flags","Red Flags & Warnings"],["fythis","Focused: deals this FY"],["fynext","Focused: deals next FY"],["lost","Closed lost (focused)"],["pay","Payments"],["how","How it works"]];
 var TABLES={};
 function nm(K,aid){ return (K.acc[aid]||{}).name || aid; }
 function accLink(K,aid){ return '<a href="'+CRM_ACC_URL+aid+'" target="_blank">'+esc(nm(K,aid))+"</a>"; }
@@ -562,6 +568,22 @@ function render(){
     "<h2>Focused accounts with a deal closing next FY ("+accCount(fdNext)+" accounts, "+fdNext.length+" deals)</h2>" +
     "<p class=\"note\">Open deals at focused accounts closing after 31 Mar 2027. Status here comes from the likelihood alone: Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10%. Click a pill to filter.</p>" +
     table("fdn", dCols, dRows(fdNext), fdNext);
+  /* Closed lost focused accounts */
+  var lostIds=Object.keys(K.lost).filter(function(a){ return K.focus[a] || (K.removed[a] && K.removed[a][2]===2); });
+  lostIds.sort(function(a,b){ var x=K.lost[a].reduce(function(s,d){return s+d.eb;},0), y=K.lost[b].reduce(function(s,d){return s+d.eb;},0); return y-x || (nm(K,a)<nm(K,b)?-1:1); });
+  var lostItems=lostIds.map(function(a){ return { status: K.focus[a] ? "Still focused (open deal)" : "Removed (no open deal)", openv: K.lost[a].reduce(function(s,d){return s+d.eb;},0) }; });
+  $("p-lost").innerHTML =
+    "<h2>Closed lost focused accounts ("+lostIds.length+")</h2>" +
+    "<p class=\"note\">Accounts that are in focus (or would be) and have a deal marked Closed Lost or Approval for close Lost since 1 Apr 2026, by any owner. " +
+    "<b>Removed</b>: no open deal closing by 31 Mar 2027, so the account left focus. <b>Still focused</b>: it lost a deal but has another open deal. Value on the pills = lost deal value.</p>" +
+    table("cl",[["Institute","",1],["Focus category"],["Lost deals","num"],["Lost value","num"],["Lost on"],["Deal (owner, stage)"],["Closed lost reason"],["Description"],["Open value this FY","num"],["Latest Zoho update"]],
+      lostIds.map(function(a){ var L=K.lost[a].slice().sort(function(x,y){return x.date<y.date?1:-1;}), f=K.cf[a]||{};
+        return [a, K.focus[a] || K.removed[a][0], L.length, lakh(L.reduce(function(s,d){return s+d.eb;},0)), fmt(L[0].date),
+          L.map(function(d){ return d.deal+" ("+d.owner+", "+d.stage+(d.type?", "+d.type:"")+")"; }).join("; "),
+          L.map(function(d){return d.reason;}).filter(Boolean).filter(function(v,i,x){return x.indexOf(v)===i;}).join("; "),
+          trunc(L.map(function(d){return d.desc;}).filter(Boolean).join(" | "),220), lakh(openvFy(K,a)),
+          (f.upd?fmt(f.upd)+": ":"")+trunc(f.updText||"Nothing logged in Zoho",120)]; }),
+      lostItems, ["Removed (no open deal)","Still focused (open deal)"]);
   /* Payments */
   $("p-pay").innerHTML = "<h2>Payments this FY ("+K.pay.length+")</h2>" +
     table("pm",[["Account","",1],["Deal"],["Stage"],["Received date"],["Pre-GST value","num"],["Counted?"]], K.pay.map(function(p){ return [p.accId, p.deal, p.stage, fmt(p.pdate), lakh(p.pre), p.counted]; }));
@@ -577,7 +599,7 @@ function render(){
 
 var PILLS=["Fix now","At risk","Watch","Likely"];
 var TOUCH=["Touched in 30 days","Touched 30+ days ago","Never touched"];
-var PILL_CLASS={"Fix now":"Fix","At risk":"At","Watch":"Watch","Likely":"Likely","Touched in 30 days":"Watch","Touched 30+ days ago":"At","Never touched":"Fix"};
+var PILL_CLASS={"Fix now":"Fix","At risk":"At","Watch":"Watch","Likely":"Likely","Touched in 30 days":"Watch","Touched 30+ days ago":"At","Never touched":"Fix","Removed (no open deal)":"Fix","Still focused (open deal)":"Watch"};
 function table(id, cols, rows, deals, pillSet){
   var K=STATE.K;
   /* every account column gets Billing City and Billing State next to it */
@@ -628,7 +650,16 @@ function exportCsv(id){
 REPS.forEach(function(r,i){ var o=document.createElement("option"); o.value=i; o.textContent=r.name; $("rep").appendChild(o); });
 $("rep").onchange=function(){ STATE.rep=REPS[+this.value]; load(); };
 $("refresh").onclick=load;
-ZOHO.embeddedApp.on("PageLoad", function(){ load(); });
+ZOHO.embeddedApp.on("PageLoad", function(){
+  if(MODE!=="self"){ load(); return; }
+  $("rep").parentNode.style.display="none";
+  ZOHO.CRM.CONFIG.getCurrentUser().then(function(r){
+    var u=(r && r.users && r.users[0]) || {}, me=null;
+    REPS.forEach(function(x){ if(String(x.id)===String(u.id)) me=x; });
+    if(!me){ setStatus(""); $("err").style.display="block"; $("err").innerText="This dashboard is only for sales owners set up in it. "+(u.full_name||"Your user")+" is not one of them. Please contact the CRM admin."; return; }
+    STATE.rep=me; document.querySelector("header h1").innerText="My Sales Dashboard · "+me.name; load();
+  }).catch(function(e){ $("err").style.display="block"; $("err").innerText="Could not read the logged-in user: "+(e && (e.message||JSON.stringify(e))); });
+});
 ZOHO.embeddedApp.init();
 </script>
 </body>
