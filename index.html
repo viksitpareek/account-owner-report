@@ -231,7 +231,7 @@ function load(){
   var rep=STATE.rep, today=todayStr();
   $("refresh").disabled=true; $("err").style.display="none";
   setStatus("Loading deals, accounts and activities for "+rep.name+"…");
-  var DF="id, Deal_Name, Account_Name, Account_Name.Owner, Actual_Payment_Date, Closing_Date, Created_Time, Current_Status, Expected_Business, Expected_Order_Date, Follow_Up_Date, Last_Activity_Time, Modified_Time, Next_Steps, Opportunity_Type, Order_Amount_Base_Value, Owner, Payment_Received_Amount, Probability, Product.Product_Name, Stage, Subscription_End_Date";
+  var DF="id, Deal_Name, Account_Name, Account_Name.Owner, Account_Name.Billing_City, Account_Name.Billing_State, Actual_Payment_Date, Closing_Date, Created_Time, Current_Status, Expected_Business, Expected_Order_Date, Follow_Up_Date, Last_Activity_Time, Modified_Time, Next_Steps, Opportunity_Type, Order_Amount_Base_Value, Owner, Payment_Received_Amount, Probability, Product.Product_Name, Stage, Subscription_End_Date";
   var extraIds = rep.projection.concat(rep.gist).filter(function(x){return /^\d+$/.test(x);});
   var jobs = [
     coqlAll("select "+DF+" from Deals where Owner.id = '"+rep.id+"'"),
@@ -279,7 +279,7 @@ function build(rep, RD, R){
     d.open = isNew && LOST.indexOf(s)<0 && PAID.indexOf(s)<0 && REMOVED.indexOf(s)<0 && !(rep.dropDefault && d.isDefault);
     d.month = !d.close ? "No date" : (d.close>FY1 ? "Later" : (d.close<RD ? "Overdue" : MONS[+d.close.substring(5,7)-1]));
     K.deals.push(d); dealAcc[x.id]=an.id;
-    if(an.id && !K.acc[an.id]) K.acc[an.id]={ id:an.id, name:an.name, owner:((x["Account_Name.Owner"])||{}).name||"", ownerId:((x["Account_Name.Owner"])||{}).id||"", sub:"", bucket:"", city:"", state:"", coowner:"" };
+    if(an.id && !K.acc[an.id]) K.acc[an.id]={ id:an.id, name:an.name, owner:((x["Account_Name.Owner"])||{}).name||"", ownerId:((x["Account_Name.Owner"])||{}).id||"", sub:"", bucket:"", city:x["Account_Name.Billing_City"]||"", state:x["Account_Name.Billing_State"]||"", coowner:"" };
   });
   R.org.forEach(function(x){ if(!dealAcc[x.id]) dealAcc[x.id]=(x.Account_Name||{}).id; });
   K.open = K.deals.filter(function(d){ return d.open; });
@@ -488,6 +488,7 @@ function tile(k,v,s,cls){ return '<div class="tile '+(cls||"")+'"><div class="k"
 
 function render(){
   var K=STATE.K, rep=K.rep, RD=K.RD;
+  function touched(a){ var u=(K.cf[a]||{}).upd; return !u ? "Never touched" : (dn(RD)-dn(u)<=30 ? "Touched in 30 days" : "Touched 30+ days ago"); }
   var dp=K.open.filter(function(d){return d.line==="Knimbus DP New" && d.month!=="Later";});
   var rec=K.pay.filter(function(p){return p.counted==="Yes" && p.line==="Knimbus DP New";}).reduce(function(s,p){return s+p.pre;},0);
   var pipe=dp.reduce(function(s,d){return s+d.openv;},0);
@@ -535,7 +536,9 @@ function render(){
   var wIds=focusIds.filter(function(a){return !K.j[a].rf && K.j[a].warn.length;}).sort(function(a,b){return K.j[b].ov-K.j[a].ov;});
   $("p-flags").innerHTML =
     "<h2>Red flags ("+rfIds.length+")</h2><p class=\"note\">A focused account where "+rep.short+" has logged no call, meeting or task; the last update is over 30 days old; or the latest note named a date that has passed with nothing newer.</p>" +
-    table("rf",[["Institute","",1],["Focus category"],["What is wrong"],["Open value this FY","num"],["Latest remark"]], rfIds.map(function(a){ var f=K.cf[a]||{}; return [a, K.focus[a], K.j[a].rf, lakh(K.j[a].ov), (f.remarkDate?fmt(f.remarkDate)+": ":"")+trunc(f.remark,200)]; })) +
+    table("rf",[["Institute","",1],["Focus category"],["Touched"],["Last Zoho update"],["What is wrong"],["Open value this FY","num"],["Latest remark"]],
+      rfIds.map(function(a){ var f=K.cf[a]||{}; return [a, K.focus[a], touched(a), f.upd?fmt(f.upd)+" ("+(dn(RD)-dn(f.upd))+" days)":"Never", K.j[a].rf, lakh(K.j[a].ov), (f.remarkDate?fmt(f.remarkDate)+": ":"")+trunc(f.remark,200)]; }),
+      rfIds.map(function(a){ return { status:touched(a), openv:K.j[a].ov }; }), TOUCH) +
     "<h2>Warning signs ("+wIds.length+")</h2><p class=\"note\">Focused accounts that are not red flags but have no open deal this FY, a best deal At risk or Fix now, or no answered call or meeting for 30+ days.</p>" +
     table("wa",[["Institute","",1],["Focus category"],["Warning signs"],["Best deal"],["Open value this FY","num"]], wIds.map(function(a){ return [a, K.focus[a], K.j[a].warn.join("; "), K.j[a].best, lakh(K.j[a].ov)]; }));
   /* Focused accounts: deals this FY / next FY */
@@ -573,14 +576,23 @@ function render(){
 }
 
 var PILLS=["Fix now","At risk","Watch","Likely"];
-function table(id, cols, rows, deals){
-  TABLES[id]={cols:cols, rows:rows};
+var TOUCH=["Touched in 30 days","Touched 30+ days ago","Never touched"];
+var PILL_CLASS={"Fix now":"Fix","At risk":"At","Watch":"Watch","Likely":"Likely","Touched in 30 days":"Watch","Touched 30+ days ago":"At","Never touched":"Fix"};
+function table(id, cols, rows, deals, pillSet){
   var K=STATE.K;
+  /* every account column gets Billing City and Billing State next to it */
+  var ai=-1; cols.forEach(function(c,i){ if(c[2] && ai<0) ai=i; });
+  if(ai>=0){
+    cols=cols.slice(0,ai+1).concat([["City"],["State"]],cols.slice(ai+1));
+    rows=rows.map(function(r){ var a=K.acc[r[ai]]||{}; return r.slice(0,ai+1).concat([a.city||"", a.state||""], r.slice(ai+1)); });
+  }
+  TABLES[id]={cols:cols, rows:rows};
+  pillSet=pillSet||PILLS;
   var h='';
   if(deals){
     var tot=deals.reduce(function(s,d){return s+d.openv;},0);
     h+='<div class="pills" id="pl-'+id+'"><button class="pb on" data-s="" onclick="pillFilter(\''+id+'\',this)">All · '+deals.length+' · '+lakh(tot)+'</button>';
-    PILLS.forEach(function(p){ var L=deals.filter(function(d){return d.status===p;}); var c=p==="At risk"?"At":(p==="Fix now"?"Fix":p);
+    pillSet.forEach(function(p){ var L=deals.filter(function(d){return d.status===p;}); var c=PILL_CLASS[p]||"";
       h+='<button class="pb p-'+c+'" data-s="'+p+'" onclick="pillFilter(\''+id+'\',this)">'+p+' · '+L.length+' · '+lakh(L.reduce(function(s,d){return s+d.openv;},0))+'</button>'; });
     h+='</div>';
   }
