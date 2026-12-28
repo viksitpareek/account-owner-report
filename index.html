@@ -42,6 +42,11 @@
   .bar { display:flex; gap:8px; align-items:center; margin:4px 0 8px; flex-wrap:wrap; }
   .bar input { padding:5px 8px; border:1px solid var(--line); border-radius:4px; width:260px; }
   .bar button { padding:5px 10px; border:1px solid var(--blue); background:#fff; color:var(--blue); border-radius:4px; cursor:pointer; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 4px; }
+  .pb { border:2px solid transparent; border-radius:14px; padding:5px 12px; font-size:12px; font-weight:bold; cursor:pointer; background:var(--blue2); color:var(--blue); }
+  .pb.p-Likely { background:#dff3e4; color:var(--green); } .pb.p-Watch { background:#fff3d6; color:var(--amber); }
+  .pb.p-At { background:#fde2d6; color:#a04000; } .pb.p-Fix { background:#f9d6d3; color:var(--red); }
+  .pb.on { border-color:var(--blue); box-shadow:0 0 0 1px var(--blue) inset; }
   a { color:var(--blue); }
   .err { background:#fdecea; color:var(--red); padding:10px; border-radius:5px; margin:10px 0; display:none; }
   .muted { color:var(--grey); }
@@ -336,6 +341,8 @@ function build(rep, RD, R){
     d.openv=Math.max(d.eb-d.received,0);
     d.label = d.month==="Later" ? "" : ((d.month==="Overdue"||d.month==="No date") ? "Fix now" :
       (d.lik>=P.LikelyMin ? "Likely" : (d.lik>=P.WatchMin ? "Watch" : (d.lik>=P.RiskMin ? "At risk" : "Fix now"))));
+    /* status shown for every deal, next-FY deals included (by likelihood alone) */
+    d.status = d.month==="Later" ? (d.lik>=P.LikelyMin ? "Likely" : (d.lik>=P.WatchMin ? "Watch" : (d.lik>=P.RiskMin ? "At risk" : "Fix now"))) : d.label;
   });
 
   /* focus */
@@ -471,7 +478,7 @@ function judge(K){
 /* =====================================================================
    Render
    ===================================================================== */
-var TABS=[["today","Action Items for Today"],["flags","Red Flags & Warnings"],["focus","Focus Accounts"],["deals","Open Deals"],["pay","Payments"],["how","How it works"]];
+var TABS=[["today","Action Items for Today"],["flags","Red Flags & Warnings"],["fythis","Focused: deals this FY"],["fynext","Focused: deals next FY"],["pay","Payments"],["how","How it works"]];
 var TABLES={};
 function nm(K,aid){ return (K.acc[aid]||{}).name || aid; }
 function accLink(K,aid){ return '<a href="'+CRM_ACC_URL+aid+'" target="_blank">'+esc(nm(K,aid))+"</a>"; }
@@ -498,7 +505,7 @@ function render(){
     tile("Gap", lakh(Math.max(rep.target-rec,0)), "Target minus received") +
     tile("Open pipeline this FY", lakh(pipe), dp.length+" deals closing by 31 Mar 2027, overdue included. Weighted "+lakh(wtd)) +
     tile("Likely to close", lakh(likV), likely.length+" deals at 50%+ likelihood", "green") +
-    tile("Received + likely", pct+"%", lakh(rec+likV)+" of "+lakh(rep.target), pct>=100?"green":(pct>=60?"amber":"red")) +
+    tile("Received + likely", lakh(rec+likV), "Received "+lakh(rec)+" + likely "+lakh(likV)+" = "+pct+"% of the "+lakh(rep.target)+" target", pct>=100?"green":(pct>=60?"amber":"red")) +
     tile("Focused accounts", focusIds.length, Object.keys(K.removed).length+" out of focus"+(rep.coOwner?", "+Object.keys(K.coown).length+" co-owned":"")) +
     tile("Red flags", reds.length, "Focused accounts with no recent Zoho update by "+rep.short, "red") +
     tile("Fix in Zoho", lakh(fix.reduce(function(s,d){return s+d.openv;},0)), fix.length+" deals with a closing date passed or missing. "+later.length+" deals close after 31 Mar 2027", "amber");
@@ -531,19 +538,27 @@ function render(){
     table("rf",[["Institute","",1],["Focus category"],["What is wrong"],["Open value this FY","num"],["Latest remark"]], rfIds.map(function(a){ var f=K.cf[a]||{}; return [a, K.focus[a], K.j[a].rf, lakh(K.j[a].ov), (f.remarkDate?fmt(f.remarkDate)+": ":"")+trunc(f.remark,200)]; })) +
     "<h2>Warning signs ("+wIds.length+")</h2><p class=\"note\">Focused accounts that are not red flags but have no open deal this FY, a best deal At risk or Fix now, or no answered call or meeting for 30+ days.</p>" +
     table("wa",[["Institute","",1],["Focus category"],["Warning signs"],["Best deal"],["Open value this FY","num"]], wIds.map(function(a){ return [a, K.focus[a], K.j[a].warn.join("; "), K.j[a].best, lakh(K.j[a].ov)]; }));
-  /* Focus accounts */
-  var fIds=focusIds.sort(function(a,b){return K.j[b].ov-K.j[a].ov || (nm(K,a)<nm(K,b)?-1:1);});
+  /* Focused accounts: deals this FY / next FY */
   var remIds=Object.keys(K.removed).sort(function(a,b){return K.removed[a][2]-K.removed[b][2] || (nm(K,a)<nm(K,b)?-1:1);});
-  $("p-focus").innerHTML =
-    "<h2>Focused accounts ("+fIds.length+")</h2>" +
-    table("fa",[["Focus category"],["Institute","",1],["Owner"],["Best deal"],["Open value this FY","num"],["Remark group"],["Last answered call"],["Latest Zoho update"],["RED FLAG"]], fIds.map(function(a){ var f=K.cf[a]||{}; return [K.focus[a], a, (K.acc[a]||{}).owner, K.j[a].best, lakh(K.j[a].ov), K.group[a], fmt(f.lastContact), (f.upd?fmt(f.upd)+": ":"")+trunc(f.updText||"Nothing logged in Zoho",140), K.j[a].rf]; })) +
+  var fdThis=K.open.filter(function(d){return K.focus[d.accId] && d.month!=="Later";}).sort(function(a,b){return b.openv-a.openv;});
+  var fdNext=K.open.filter(function(d){return K.focus[d.accId] && d.month==="Later";}).sort(function(a,b){return b.openv-a.openv;});
+  var dCols=[["Institute","",1],["Focus category"],["Deal"],["Stage"],["Open value","num"],["Closing date"],["Remark group"],["Likelihood","num"],["Status"],["Last answered call"],["Latest Zoho update"],["RED FLAG"]];
+  function dRows(L){ return L.map(function(d){ var f=K.cf[d.accId]||{}, j=K.j[d.accId]||{};
+    return [d.accId, K.focus[d.accId], '<a href="'+CRM_DEAL_URL+d.id+'" target="_blank">'+esc(d.deal)+"</a>", d.stage, lakh(d.openv),
+      (fmt(d.close)||"No date")+(d.month==="Overdue"?" (overdue)":""), d.group, Math.round(d.lik*100)+"%", pill(d.status),
+      fmt(f.lastContact), (f.upd?fmt(f.upd)+": ":"")+trunc(f.updText||"Nothing logged in Zoho",120), j.rf||""]; }); }
+  function accCount(L){ var o={}; L.forEach(function(d){o[d.accId]=1;}); return Object.keys(o).length; }
+  var noDeal=Object.keys(K.focus).filter(function(a){return !K.open.some(function(d){return d.accId===a;});}).length;
+  $("p-fythis").innerHTML =
+    "<h2>Focused accounts with a deal closing this FY ("+accCount(fdThis)+" accounts, "+fdThis.length+" deals)</h2>" +
+    "<p class=\"note\">Open deals at focused accounts closing by 31 Mar 2027, overdue and missing dates included (those are Fix now). Click a pill to filter. "+noDeal+" focused accounts have no open deal; they are on the Action Items and Red Flags tabs.</p>" +
+    table("fdt", dCols, dRows(fdThis), fdThis) +
     "<details><summary>Removed from focus ("+remIds.length+")</summary>" + table("rm",[["Would have been"],["Institute","",1],["Why removed"]], remIds.map(function(a){ return [K.removed[a][0], a, K.removed[a][1]]; })) + "</details>" +
     (rep.coOwner ? "<details><summary>Co-owned with Ashish Kumar ("+Object.keys(K.coown).length+")</summary>" + table("co",[["Would be focused as"],["Institute","",1]], Object.keys(K.coown).map(function(a){return [K.coown[a]||"", a];})) + "</details>" : "");
-  /* Open deals */
-  var od=K.open.slice().sort(function(a,b){return b.openv-a.openv;});
-  $("p-deals").innerHTML = "<h2>Open deals ("+od.length+")</h2><p class=\"note\">Deal Type New or Upgrade, not lost, paid or renewal notice"+(rep.dropDefault?", Knimbus Default deals left out":"")+". Month and status come from the Closing Date.</p>" +
-    table("od",[["Account","",1],["Deal"],["Line"],["Stage"],["Open value","num"],["Closing date"],["Month"],["CRM %","num"],["Remark group"],["Likelihood","num"],["Status"]],
-      od.map(function(d){ return [d.accId, '<a href="'+CRM_DEAL_URL+d.id+'" target="_blank">'+esc(d.deal)+"</a>", d.line, d.stage, lakh(d.openv), fmt(d.close), d.month, Math.round(d.prob*100)+"%", d.group, Math.round(d.lik*100)+"%", pill(d.label)]; }), [1,10]);
+  $("p-fynext").innerHTML =
+    "<h2>Focused accounts with a deal closing next FY ("+accCount(fdNext)+" accounts, "+fdNext.length+" deals)</h2>" +
+    "<p class=\"note\">Open deals at focused accounts closing after 31 Mar 2027. Status here comes from the likelihood alone: Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10%. Click a pill to filter.</p>" +
+    table("fdn", dCols, dRows(fdNext), fdNext);
   /* Payments */
   $("p-pay").innerHTML = "<h2>Payments this FY ("+K.pay.length+")</h2>" +
     table("pm",[["Account","",1],["Deal"],["Stage"],["Received date"],["Pre-GST value","num"],["Counted?"]], K.pay.map(function(p){ return [p.accId, p.deal, p.stage, fmt(p.pdate), lakh(p.pre), p.counted]; }));
@@ -557,16 +572,31 @@ function render(){
     "<li><b>Received</b> = Payment Received, Part or Short Payment deals paid this FY, pre-GST (TI base amount); April receipts are left out.</li></ul>";
 }
 
-function table(id, cols, rows, numCols){
+var PILLS=["Fix now","At risk","Watch","Likely"];
+function table(id, cols, rows, deals){
   TABLES[id]={cols:cols, rows:rows};
   var K=STATE.K;
-  var h='<div class="bar"><input placeholder="Search…" oninput="filterTable(\''+id+'\',this.value)"><button onclick="exportCsv(\''+id+'\')">Export CSV</button><span class="muted">'+rows.length+' rows</span></div><div class="tbl"><table id="'+id+'"><thead><tr>';
+  var h='';
+  if(deals){
+    var tot=deals.reduce(function(s,d){return s+d.openv;},0);
+    h+='<div class="pills" id="pl-'+id+'"><button class="pb on" data-s="" onclick="pillFilter(\''+id+'\',this)">All · '+deals.length+' · '+lakh(tot)+'</button>';
+    PILLS.forEach(function(p){ var L=deals.filter(function(d){return d.status===p;}); var c=p==="At risk"?"At":(p==="Fix now"?"Fix":p);
+      h+='<button class="pb p-'+c+'" data-s="'+p+'" onclick="pillFilter(\''+id+'\',this)">'+p+' · '+L.length+' · '+lakh(L.reduce(function(s,d){return s+d.openv;},0))+'</button>'; });
+    h+='</div>';
+  }
+  h+='<div class="bar"><input placeholder="Search…" oninput="filterTable(\''+id+'\',this.value)"><button onclick="exportCsv(\''+id+'\')">Export CSV</button><span class="muted" id="cnt-'+id+'">'+rows.length+' rows</span></div><div class="tbl"><table id="'+id+'"><thead><tr>';
   cols.forEach(function(c,i){ h+='<th class="'+(c[1]||"")+'" onclick="sortTable(\''+id+'\','+i+')">'+esc(c[0])+"</th>"; });
   h+="</tr></thead><tbody>";
-  rows.forEach(function(r){ h+="<tr>"+r.map(function(v,i){ var c=cols[i]; var html = c[2] ? accLink(K,v) : (typeof v==="string" && v.indexOf("<")===0 ? v : esc(v)); return '<td class="'+(c[1]||"")+'">'+html+"</td>"; }).join("")+"</tr>"; });
+  rows.forEach(function(r,ri){ h+='<tr data-s="'+(deals?esc(deals[ri].status):"")+'">'+r.map(function(v,i){ var c=cols[i]; var html = c[2] ? accLink(K,v) : (typeof v==="string" && v.indexOf("<")===0 ? v : esc(v)); return '<td class="'+(c[1]||"")+'">'+html+"</td>"; }).join("")+"</tr>"; });
   return h+"</tbody></table></div>";
 }
-function filterTable(id,q){ q=lc(q); Array.prototype.forEach.call($(id).tBodies[0].rows,function(tr){ tr.style.display = !q || lc(tr.textContent).indexOf(q)>=0 ? "" : "none"; }); }
+function filterTable(id,q){ if(q!==undefined) $(id).dataset.q=lc(q); applyFilter(id); }
+function pillFilter(id,btn){ $(id).dataset.pill=btn.dataset.s; Array.prototype.forEach.call($("pl-"+id).children,function(b){ b.classList.toggle("on", b===btn); }); applyFilter(id); }
+function applyFilter(id){
+  var t=$(id), q=t.dataset.q||"", p=t.dataset.pill||"", n=0;
+  Array.prototype.forEach.call(t.tBodies[0].rows,function(tr){ var ok=(!q || lc(tr.textContent).indexOf(q)>=0) && (!p || tr.dataset.s===p); tr.style.display=ok?"":"none"; if(ok) n++; });
+  var c=$("cnt-"+id); if(c) c.innerText=n+" rows";
+}
 function sortTable(id,col){
   var tb=$(id).tBodies[0], rows=Array.prototype.slice.call(tb.rows), dir=$(id).dataset.sc==col&&$(id).dataset.sd==="1"?-1:1;
   function key(tr){ var t=tr.cells[col].textContent.trim(); var m=t.match(/^₹([\d.]+) (L|Cr)$/); if(m) return +m[1]*(m[2]==="Cr"?100:1); if(/^-?\d+(\.\d+)?%?$/.test(t)) return parseFloat(t); return lc(t); }
