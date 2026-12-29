@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sales Owner Dashboard</title>
+<title>My Sales Dashboard</title>
 <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
 <style>
   :root { --blue:#00408a; --blue2:#e8eef7; --line:#d0d7e2; --red:#c0392b; --amber:#b9770e; --green:#1e7b3a; --grey:#5f6b7a; }
@@ -71,12 +71,13 @@
 /* =====================================================================
    CONFIG - same rules as the Excel report kit (23 Dec 2026 version)
    ===================================================================== */
-var MODE     = "manager";                 // "manager" = pick any sales owner; "self" = the logged-in user sees only their own dashboard
+var MODE     = "self";                 // "manager" = pick any sales owner; "self" = the logged-in user sees only their own dashboard
 var DOMAIN   = "https://www.zohoapis.in";
 var CONN     = "zcrm";                    // only used if ZOHO.CRM.API.coql is not available
 var CRM_DEAL_URL = "https://crm.zoho.in/crm/org60015330561/tab/Potentials/";
 var CRM_ACC_URL  = "https://crm.zoho.in/crm/org60015330561/tab/Accounts/";
 var FY0 = "2026-04-01", FY1 = "2027-03-31";
+var DEAL_YEAR = "2026-2027";           // only deals whose Deal Year (Year2) is this are counted
 
 var REPS = [
   { name:"Anurag Mishra", short:"Anurag", id:"247026000000633008", target:4500000,
@@ -232,12 +233,12 @@ function load(){
   var rep=STATE.rep, today=todayStr();
   $("refresh").disabled=true; $("err").style.display="none";
   setStatus("Loading deals, accounts and activities for "+rep.name+"…");
-  var DF="id, Deal_Name, Account_Name, Account_Name.Owner, Account_Name.Billing_City, Account_Name.Billing_State, Actual_Payment_Date, Closing_Date, Created_Time, Current_Status, Expected_Business, Expected_Order_Date, Follow_Up_Date, Last_Activity_Time, Modified_Time, Next_Steps, Opportunity_Type, Order_Amount_Base_Value, Owner, Payment_Received_Amount, Probability, Product.Product_Name, Stage, Subscription_End_Date";
+  var DF="id, Deal_Name, Account_Name, Account_Name.Owner, Account_Name.Billing_City, Account_Name.Billing_State, Actual_Payment_Date, Closing_Date, Created_Time, Current_Status, Expected_Business, Expected_Order_Date, Follow_Up_Date, Last_Activity_Time, Modified_Time, Next_Steps, Opportunity_Type, Order_Amount_Base_Value, Owner, Payment_Received_Amount, Probability, Product.Product_Name, Stage, Subscription_End_Date, Year2";
   var extraIds = rep.projection.concat(rep.gist).filter(function(x){return /^\d+$/.test(x);});
   var jobs = [
     coqlAll("select "+DF+" from Deals where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where Owner.id = '"+rep.id+"'"),
-    coqlAll("select id, Account_Name, Deal_Name, Owner, Expected_Business, Stage, Opportunity_Type, Closing_Date, Expected_Order_Date, Subscription_End_Date, Modified_Time, Closed_Lost_Reason, Closed_Lost_Description from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
+    coqlAll("select id, Account_Name, Deal_Name, Owner, Expected_Business, Stage, Opportunity_Type, Closing_Date, Expected_Order_Date, Subscription_End_Date, Modified_Time, Closed_Lost_Reason, Closed_Lost_Description, Year2 from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
     coqlAll("select id, Account_Name, Stage, Expected_Order_Date from Deals where Opportunity_Type = 'Renewal'"),
     coqlAll("select id, Call_Result, Call_Start_Time, Created_Time, Modified_Time, Description, Subject, What_Id from Calls where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Created_Time, Modified_Time, Description, Due_Date, Status, Subject, What_Id from Tasks where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
@@ -277,7 +278,8 @@ function build(rep, RD, R){
       status:[x.Next_Steps,x.Current_Status].filter(Boolean).join(" | "), pdate:d10(x.Actual_Payment_Date),
       pamt:+x.Payment_Received_Amount||0, tib:+x.Order_Amount_Base_Value||0, isNew:isNew,
       line: OTHER_LINE.test(name) ? "Knimbus Other" : "Knimbus DP New", received:received };
-    d.open = isNew && LOST.indexOf(s)<0 && PAID.indexOf(s)<0 && REMOVED.indexOf(s)<0 && !(rep.dropDefault && d.isDefault);
+    d.year = x.Year2||""; d.inYear = d.year===DEAL_YEAR;
+    d.open = d.inYear && isNew && LOST.indexOf(s)<0 && PAID.indexOf(s)<0 && REMOVED.indexOf(s)<0 && !(rep.dropDefault && d.isDefault);
     d.month = !d.close ? "No date" : (d.close>FY1 ? "Later" : (d.close<RD ? "Overdue" : MONS[+d.close.substring(5,7)-1]));
     K.deals.push(d); dealAcc[x.id]=an.id;
     if(an.id && !K.acc[an.id]) K.acc[an.id]={ id:an.id, name:an.name, owner:((x["Account_Name.Owner"])||{}).name||"", ownerId:((x["Account_Name.Owner"])||{}).id||"", sub:"", bucket:"", city:x["Account_Name.Billing_City"]||"", state:x["Account_Name.Billing_State"]||"", coowner:"" };
@@ -364,6 +366,7 @@ function build(rep, RD, R){
   rep.gist.forEach(function(a){ addCat(a,"GIST account"); });
   var existing={}, lostfy={}, renewal={};
   R.org.forEach(function(x){
+    if((x.Year2||"")!==DEAL_YEAR) return;      /* existing-client and closed-lost checks: Deal Year 2026-2027 only */
     var aid=(x.Account_Name||{}).id, st=x.Stage||"", c=d10(x.Expected_Order_Date), se=d10(x.Subscription_End_Date);
     if(rep.existingStages.indexOf(st)>=0){
       var hit=c && c>=FY0 && c<=FY1, why=st+" ("+(x.Opportunity_Type||"no type")+", expected order "+fmt(c)+")";
@@ -390,7 +393,7 @@ function build(rep, RD, R){
   judge(K);
 
   /* payments */
-  K.pay = K.deals.filter(function(d){ return d.isNew && (PAID.concat(PART)).indexOf(d.s)>=0 && d.pdate && d.pdate>=FY0 && d.pdate<=FY1; })
+  K.pay = K.deals.filter(function(d){ return d.inYear && d.isNew && (PAID.concat(PART)).indexOf(d.s)>=0 && d.pdate && d.pdate>=FY0 && d.pdate<=FY1; })
     .map(function(d){ return Object.assign({}, d, { pre:d.tib||d.eb, counted: d.pdate.substring(5,7)==="04" ? "No" : "Yes" }); });
   return K;
 }
@@ -588,7 +591,7 @@ function render(){
   $("p-pay").innerHTML = "<h2>Payments this FY ("+K.pay.length+")</h2>" +
     table("pm",[["Account","",1],["Deal"],["Stage"],["Received date"],["Pre-GST value","num"],["Counted?"]], K.pay.map(function(p){ return [p.accId, p.deal, p.stage, fmt(p.pdate), lakh(p.pre), p.counted]; }));
   /* How it works */
-  $("p-how").innerHTML = "<h2>How it works</h2><p class=\"note\">Live from Zoho each time you open or refresh. Same rules as the Excel report kit:</p><ul class=\"note\">" +
+  $("p-how").innerHTML = "<h2>How it works</h2><p class=\"note\">Live from Zoho each time you open or refresh. Only deals with Deal Year = "+DEAL_YEAR+" are counted (open deals, payments, existing-client and closed-lost checks); renewal accounts are still found from any Renewal deal. Month and FY come from the Expected Order Date.</p><ul class=\"note\">" +
     "<li><b>Focus:</b> Knimbus product deal (open, not Knimbus Default, with Expected Order Date by 31 Mar 2027"+(rep.kpdAnyPast?", overdue included, with activity since 1 Apr 2026":", from 1 Apr 2026")+"), Private or Deemed University, Bucket 1-3"+(rep.projection.length?", projection sheet, GIST account":"")+".</li>" +
     "<li><b>Out of focus:</b> existing Knimbus clients (a deal at an order, payment or renewal stage expected this FY"+(rep.existingSubEnd?", or a subscription ending after 1 Apr 2026":"")+"), renewal accounts (any Renewal deal), and accounts closed lost this FY with no open deal with Expected Order Date by 31 Mar 2027"+(rep.coOwner?". Accounts co-owned with Ashish Kumar are listed separately.":".")+"</li>" +
     "<li><b>Likelihood</b> = remark-group probability × last-contact factor (answered call within 7 days ×1.15, over 30 days ×0.55, none ×0.5), capped at 95%. Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10% or Expected Order Date passed or missing.</li>" +
