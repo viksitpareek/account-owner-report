@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My Sales Dashboard</title>
+<title>Sales Owner Dashboard</title>
 <script src="https://live.zwidgets.com/js-sdk/1.2/ZohoEmbededAppSDK.min.js"></script>
 <style>
   :root { --blue:#00408a; --blue2:#e8eef7; --line:#d0d7e2; --red:#c0392b; --amber:#b9770e; --green:#1e7b3a; --grey:#5f6b7a; }
@@ -71,7 +71,7 @@
 /* =====================================================================
    CONFIG - same rules as the Excel report kit (23 Dec 2026 version)
    ===================================================================== */
-var MODE     = "self";                 // "manager" = pick any sales owner; "self" = the logged-in user sees only their own dashboard
+var MODE     = "manager";                 // "manager" = pick any sales owner; "self" = the logged-in user sees only their own dashboard
 var DOMAIN   = "https://www.zohoapis.in";
 var CONN     = "zcrm";                    // only used if ZOHO.CRM.API.coql is not available
 var CRM_DEAL_URL = "https://crm.zoho.in/crm/org60015330561/tab/Potentials/";
