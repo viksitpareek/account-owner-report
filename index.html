@@ -82,7 +82,7 @@ var REPS = [
   { name:"Anurag Mishra", short:"Anurag", id:"247026000000633008", target:4500000,
     dropDefault:true,            // Knimbus Default deals are left out of the whole report
     coOwner:"Kumar",             // accounts co-owned with Ashish Kumar are left out of focus
-    kpdAnyPast:true,             // "Knimbus product deal": closing before 1 Apr 2027, overdue included
+    kpdAnyPast:true,             // "Knimbus product deal": expected order before 1 Apr 2027, overdue included
     kpdNeedActivity:true,        // ... and Anurag logged something at the account since 1 Apr 2026
     existingStages:["PI Sent - Order Received","Payment Received","Short Payment","Part Payment Received","Order Booked","Email Confirmation","Renewal Notice to be Sent","Renewal Notice Sent"],
     existingSubEnd:true,         // also an existing client if a subscription ends after 1 Apr 2026
@@ -237,8 +237,8 @@ function load(){
   var jobs = [
     coqlAll("select "+DF+" from Deals where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Account_Name, Account_Sub_Type2, Billing_City, Billing_State, Bucket_Type, Owner, Account_Co_Owner from Accounts where Owner.id = '"+rep.id+"'"),
-    coqlAll("select id, Account_Name, Deal_Name, Owner, Expected_Business, Stage, Opportunity_Type, Closing_Date, Subscription_End_Date, Modified_Time, Closed_Lost_Reason, Closed_Lost_Description from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
-    coqlAll("select id, Account_Name, Stage, Closing_Date from Deals where Opportunity_Type = 'Renewal'"),
+    coqlAll("select id, Account_Name, Deal_Name, Owner, Expected_Business, Stage, Opportunity_Type, Closing_Date, Expected_Order_Date, Subscription_End_Date, Modified_Time, Closed_Lost_Reason, Closed_Lost_Description from Deals where Stage in ('PI Sent - Order Received','Payment Received','Short Payment','Part Payment Received','Order Booked','Email Confirmation','Renewal Notice to be Sent','Renewal Notice Sent','Closed Lost','Approval for close Lost')"),
+    coqlAll("select id, Account_Name, Stage, Expected_Order_Date from Deals where Opportunity_Type = 'Renewal'"),
     coqlAll("select id, Call_Result, Call_Start_Time, Created_Time, Modified_Time, Description, Subject, What_Id from Calls where Owner.id = '"+rep.id+"'"),
     coqlAll("select id, Created_Time, Modified_Time, Description, Due_Date, Status, Subject, What_Id from Tasks where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
     coqlAll("select id, Created_Time, Modified_Time, Description, Event_Title, Start_DateTime, What_Id from Events where Owner.id = '"+rep.id+"'").catch(function(){return [];}),
@@ -272,7 +272,7 @@ function build(rep, RD, R){
     var isNew = (lc(typ)==="new"||lc(typ)==="upgrade") && !/renew/i.test(name);
     var eb=+x.Expected_Business||0, received = PART.indexOf(s)>=0 ? (+x.Payment_Received_Amount||0)/1.18 : 0;
     var d={ id:x.id, accId:an.id, account:an.name, deal:name, type:typ, stage:st, s:s, eb:eb, prod:prod,
-      isDefault: lc(prod).trim()==="knimbus default", close:d10(x.Closing_Date), eod:d10(x.Expected_Order_Date),
+      isDefault: lc(prod).trim()==="knimbus default", close:d10(x.Expected_Order_Date), closingDate:d10(x.Closing_Date),   /* Knimbus rule: the month and FY come from Expected Order Date */
       prob:(+x.Probability||0)/100, created:x.Created_Time, modified:x.Modified_Time, follow:d10(x.Follow_Up_Date),
       status:[x.Next_Steps,x.Current_Status].filter(Boolean).join(" | "), pdate:d10(x.Actual_Payment_Date),
       pamt:+x.Payment_Received_Amount||0, tib:+x.Order_Amount_Base_Value||0, isNew:isNew,
@@ -364,9 +364,9 @@ function build(rep, RD, R){
   rep.gist.forEach(function(a){ addCat(a,"GIST account"); });
   var existing={}, lostfy={}, renewal={};
   R.org.forEach(function(x){
-    var aid=(x.Account_Name||{}).id, st=x.Stage||"", c=d10(x.Closing_Date), se=d10(x.Subscription_End_Date);
+    var aid=(x.Account_Name||{}).id, st=x.Stage||"", c=d10(x.Expected_Order_Date), se=d10(x.Subscription_End_Date);
     if(rep.existingStages.indexOf(st)>=0){
-      var hit=c && c>=FY0 && c<=FY1, why=st+" ("+(x.Opportunity_Type||"no type")+", closing "+fmt(c)+")";
+      var hit=c && c>=FY0 && c<=FY1, why=st+" ("+(x.Opportunity_Type||"no type")+", expected order "+fmt(c)+")";
       if(!hit && rep.existingSubEnd && se && se>FY0){ hit=true; why=st+" ("+(x.Opportunity_Type||"no type")+", subscription ends "+fmt(se)+")"; }
       if(hit) (existing[aid]=existing[aid]||[]).push(why);
     }
@@ -377,14 +377,14 @@ function build(rep, RD, R){
         date:d10(x.Modified_Time), type:x.Opportunity_Type||"", reason:rs, desc:x.Closed_Lost_Description||"" });
     }
   });
-  R.renewals.forEach(function(x){ var aid=(x.Account_Name||{}).id; (renewal[aid]=renewal[aid]||[]).push(x.Stage+" (Renewal, closing "+fmt(d10(x.Closing_Date))+")"); });
+  R.renewals.forEach(function(x){ var aid=(x.Account_Name||{}).id; (renewal[aid]=renewal[aid]||[]).push(x.Stage+" (Renewal, expected order "+fmt(d10(x.Expected_Order_Date))+")"); });
   var openByFy={}; K.open.forEach(function(d){ if(d.close && d.close<=FY1) openByFy[d.accId]=1; });
   Object.keys(cats).forEach(function(a){
     var cat=FOCUS_ORDER.filter(function(c){return cats[a][c];}).join(" + ");
     if(rep.coOwner && (K.acc[a]||{}).coowner===rep.coOwner){ K.coown[a]=cat; return; }
     if(existing[a]) K.removed[a]=[cat,"Existing Knimbus client: "+existing[a].slice(0,2).join("; "),0];
     else if(renewal[a]) K.removed[a]=[cat,"Renewal account: "+renewal[a].slice(0,2).join("; "),1];
-    else if(lostfy[a] && !openByFy[a]) K.removed[a]=[cat,"Closed lost this FY, no open deal closing by 31 Mar 2027",2];
+    else if(lostfy[a] && !openByFy[a]) K.removed[a]=[cat,"Closed lost this FY, no open deal with Expected Order Date by 31 Mar 2027",2];
     else K.focus[a]=cat;
   });
   judge(K);
@@ -425,7 +425,7 @@ function judge(K){
     else { j.rf=""; j.rfKind=9; }
     /* warnings */
     var w=[], lam=f.lastAnsOrMeet;
-    if(j.best==="No open deal") w.push("No open Knimbus deal closing this FY in Zoho");
+    if(j.best==="No open deal") w.push("No open Knimbus deal expected this FY in Zoho");
     if(j.best==="At risk"||j.best==="Fix now") w.push("Best deal is "+j.best);
     if(!lam) w.push("No answered call or meeting logged"); else if(dn(RD)-dn(lam)>30) w.push("No answered call or meeting for "+(dn(RD)-dn(lam))+" days (last "+fmt(lam)+")");
     j.warn=w;
@@ -433,7 +433,7 @@ function judge(K){
     var fixes=[], fs=[];
     my.forEach(function(d){
       if(d.follow && (d.follow<RD || (nd && d.follow<nd))){ fixes.push("Deal Follow-up Date "+fmt(d.follow)+" is out of date: set the next date"+(followNote&&followNote>=RD?" ("+fmt(followNote,1)+", from your "+fmt(nd,1)+" note)":"")); fs.push("Deal follow-up date out of date"); }
-      if(d.month==="Overdue"){ fixes.push("Closing date "+fmt(d.close)+" has passed ("+d.deal+"): set a real date or close the deal"); fs.push("Closing date passed"); }
+      if(d.month==="Overdue"){ fixes.push("Expected Order Date "+fmt(d.close)+" has passed ("+d.deal+"): set a real date or close the deal"); fs.push("Expected order date passed"); }
     });
     K.tasks.forEach(function(t){ if(t.accId===aid && t.due && t.due<RD && ["completed","closed"].indexOf(lc(t.status))<0){ fixes.push("Task '"+trunc(t.text,50)+"' was due "+fmt(t.due,1)+": close it or move it"); fs.push("Task overdue"); } });
     K.events.forEach(function(e){ if(e.accId===aid && e.start && e.start<RD && !e.updated && !e.note && e.created<=e.start){ fixes.push("Meeting of "+fmt(e.start,1)+" not updated: log what happened"); fs.push("Meeting not updated"); } });
@@ -467,7 +467,7 @@ function judge(K){
       date=date||poDate; kind=Math.min(kind,2);
     } else if(monthClose.length && kind===9){
       var mc=monthClose.sort(function(a,b){return a.close<b.close?-1:1;})[0];
-      why.push("Closure expected this month: PO or payment by "+fmt(mc.close,1)+" (deal closing date)"); todo.push("Push for the PO or payment before "+fmt(mc.close,1)); date=mc.close; kind=2;
+      why.push("Closure expected this month: PO or payment by "+fmt(mc.close,1)+" (deal Expected Order Date)"); todo.push("Push for the PO or payment before "+fmt(mc.close,1)); date=mc.close; kind=2;
     }
     if(why.length){ K.L1.push({ aid:aid, why:why.join("; "), todo:todo.filter(function(v,i,a){return a.indexOf(v)===i;}).join("; "), date:date, also:also, k1:kind, k2:date||RD, k3:-j.ov }); return; }
     if(j.fixes.length || (stale && hasFuture)){
@@ -510,12 +510,12 @@ function render(){
     tile("Target FY 2026-27", lakh(rep.target), "Knimbus DP new business, pre-GST") +
     tile("Received", lakh(rec), K.pay.filter(function(p){return p.counted==="Yes";}).length+" payments this FY (April receipts left out)", "green") +
     tile("Gap", lakh(Math.max(rep.target-rec,0)), "Target minus received") +
-    tile("Open pipeline this FY", lakh(pipe), dp.length+" deals closing by 31 Mar 2027, overdue included. Weighted "+lakh(wtd)) +
+    tile("Open pipeline this FY", lakh(pipe), dp.length+" deals with Expected Order Date by 31 Mar 2027, overdue included. Weighted "+lakh(wtd)) +
     tile("Likely to close", lakh(likV), likely.length+" deals at 50%+ likelihood", "green") +
     tile("Received + likely", lakh(rec+likV), "Received "+lakh(rec)+" + likely "+lakh(likV)+" = "+pct+"% of the "+lakh(rep.target)+" target", pct>=100?"green":(pct>=60?"amber":"red")) +
     tile("Focused accounts", focusIds.length, Object.keys(K.removed).length+" out of focus"+(rep.coOwner?", "+Object.keys(K.coown).length+" co-owned":"")) +
     tile("Red flags", reds.length, "Focused accounts with no recent Zoho update by "+rep.short, "red") +
-    tile("Fix in Zoho", lakh(fix.reduce(function(s,d){return s+d.openv;},0)), fix.length+" deals with a closing date passed or missing. "+later.length+" deals close after 31 Mar 2027", "amber");
+    tile("Fix in Zoho", lakh(fix.reduce(function(s,d){return s+d.openv;},0)), fix.length+" deals with an Expected Order Date passed or missing. "+later.length+" deals expected after 31 Mar 2027", "amber");
 
   var tabs=$("tabs"), panels=$("panels");
   if(!tabs.innerHTML){
@@ -536,7 +536,7 @@ function render(){
     "<h2>1 Follow up today ("+K.L1.length+")</h2><p class=\"note\">A follow-up date in the latest note (or the deal's Follow-up Date) is today or passed with nothing logged since; a task or meeting due today; or a closure expected this month.</p>" + table("t1",aiCols,aiRows(K.L1)) +
     "<h2>2 New Touch: fresh calling ("+(K.L2a.length+K.L2b.length)+")</h2><p class=\"note\">Nothing logged by "+rep.short+" for over 30 days (or ever) and no later follow-up date set. Low hanging fruit first: an open deal this FY, the projection sheet, or a positive last remark.</p>" +
       "<h2 style='font-size:13px'>Low hanging fruit ("+K.L2a.length+")</h2>" + table("t2a",aiCols,aiRows(K.L2a)) + "<h2 style='font-size:13px'>Others ("+K.L2b.length+")</h2>" + table("t2b",aiCols,aiRows(K.L2b)) +
-    "<h2>3 Zoho update needed ("+K.L3.length+")</h2><p class=\"note\">The rest that need a fix in Zoho: deal follow-up date out of date, closing date passed, task overdue, meeting not updated, or no next follow-up date anywhere.</p>" + table("t3",aiCols,aiRows(K.L3));
+    "<h2>3 Zoho update needed ("+K.L3.length+")</h2><p class=\"note\">The rest that need a fix in Zoho: deal follow-up date out of date, Expected Order Date passed, task overdue, meeting not updated, or no next follow-up date anywhere.</p>" + table("t3",aiCols,aiRows(K.L3));
   /* Red flags & warnings */
   var rfIds=reds.sort(function(a,b){ return K.j[a].rfKind-K.j[b].rfKind || K.j[b].ov-K.j[a].ov || (nm(K,a)<nm(K,b)?-1:1); });
   var wIds=focusIds.filter(function(a){return !K.j[a].rf && K.j[a].warn.length;}).sort(function(a,b){return K.j[b].ov-K.j[a].ov;});
@@ -551,7 +551,7 @@ function render(){
   var remIds=Object.keys(K.removed).sort(function(a,b){return K.removed[a][2]-K.removed[b][2] || (nm(K,a)<nm(K,b)?-1:1);});
   var fdThis=K.open.filter(function(d){return K.focus[d.accId] && d.month!=="Later";}).sort(function(a,b){return b.openv-a.openv;});
   var fdNext=K.open.filter(function(d){return K.focus[d.accId] && d.month==="Later";}).sort(function(a,b){return b.openv-a.openv;});
-  var dCols=[["Institute","",1],["Focus category"],["Deal"],["Stage"],["Open value","num"],["Closing date"],["Remark group"],["Likelihood","num"],["Status"],["Last answered call"],["Latest Zoho update"],["RED FLAG"]];
+  var dCols=[["Institute","",1],["Focus category"],["Deal"],["Stage"],["Open value","num"],["Expected order date"],["Remark group"],["Likelihood","num"],["Status"],["Last answered call"],["Latest Zoho update"],["RED FLAG"]];
   function dRows(L){ return L.map(function(d){ var f=K.cf[d.accId]||{}, j=K.j[d.accId]||{};
     return [d.accId, K.focus[d.accId], '<a href="'+CRM_DEAL_URL+d.id+'" target="_blank">'+esc(d.deal)+"</a>", d.stage, lakh(d.openv),
       (fmt(d.close)||"No date")+(d.month==="Overdue"?" (overdue)":""), d.group, Math.round(d.lik*100)+"%", pill(d.status),
@@ -559,14 +559,14 @@ function render(){
   function accCount(L){ var o={}; L.forEach(function(d){o[d.accId]=1;}); return Object.keys(o).length; }
   var noDeal=Object.keys(K.focus).filter(function(a){return !K.open.some(function(d){return d.accId===a;});}).length;
   $("p-fythis").innerHTML =
-    "<h2>Focused accounts with a deal closing this FY ("+accCount(fdThis)+" accounts, "+fdThis.length+" deals)</h2>" +
-    "<p class=\"note\">Open deals at focused accounts closing by 31 Mar 2027, overdue and missing dates included (those are Fix now). Click a pill to filter. "+noDeal+" focused accounts have no open deal; they are on the Action Items and Red Flags tabs.</p>" +
+    "<h2>Focused accounts with a deal expected this FY ("+accCount(fdThis)+" accounts, "+fdThis.length+" deals)</h2>" +
+    "<p class=\"note\">Open deals at focused accounts with Expected Order Date by 31 Mar 2027, overdue and missing dates included (those are Fix now). Click a pill to filter. "+noDeal+" focused accounts have no open deal; they are on the Action Items and Red Flags tabs.</p>" +
     table("fdt", dCols, dRows(fdThis), fdThis) +
     "<details><summary>Removed from focus ("+remIds.length+")</summary>" + table("rm",[["Would have been"],["Institute","",1],["Why removed"]], remIds.map(function(a){ return [K.removed[a][0], a, K.removed[a][1]]; })) + "</details>" +
     (rep.coOwner ? "<details><summary>Co-owned with Ashish Kumar ("+Object.keys(K.coown).length+")</summary>" + table("co",[["Would be focused as"],["Institute","",1]], Object.keys(K.coown).map(function(a){return [K.coown[a]||"", a];})) + "</details>" : "");
   $("p-fynext").innerHTML =
-    "<h2>Focused accounts with a deal closing next FY ("+accCount(fdNext)+" accounts, "+fdNext.length+" deals)</h2>" +
-    "<p class=\"note\">Open deals at focused accounts closing after 31 Mar 2027. Status here comes from the likelihood alone: Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10%. Click a pill to filter.</p>" +
+    "<h2>Focused accounts with a deal expected next FY ("+accCount(fdNext)+" accounts, "+fdNext.length+" deals)</h2>" +
+    "<p class=\"note\">Open deals at focused accounts with Expected Order Date after 31 Mar 2027. Status here comes from the likelihood alone: Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10%. Click a pill to filter.</p>" +
     table("fdn", dCols, dRows(fdNext), fdNext);
   /* Closed lost focused accounts */
   var lostIds=Object.keys(K.lost).filter(function(a){ return K.focus[a] || (K.removed[a] && K.removed[a][2]===2); });
@@ -575,7 +575,7 @@ function render(){
   $("p-lost").innerHTML =
     "<h2>Closed lost focused accounts ("+lostIds.length+")</h2>" +
     "<p class=\"note\">Accounts that are in focus (or would be) and have a deal marked Closed Lost or Approval for close Lost since 1 Apr 2026, by any owner. " +
-    "<b>Removed</b>: no open deal closing by 31 Mar 2027, so the account left focus. <b>Still focused</b>: it lost a deal but has another open deal. Value on the pills = lost deal value.</p>" +
+    "<b>Removed</b>: no open deal with Expected Order Date by 31 Mar 2027, so the account left focus. <b>Still focused</b>: it lost a deal but has another open deal. Value on the pills = lost deal value.</p>" +
     table("cl",[["Institute","",1],["Focus category"],["Lost deals","num"],["Lost value","num"],["Lost on"],["Deal (owner, stage)"],["Closed lost reason"],["Description"],["Open value this FY","num"],["Latest Zoho update"]],
       lostIds.map(function(a){ var L=K.lost[a].slice().sort(function(x,y){return x.date<y.date?1:-1;}), f=K.cf[a]||{};
         return [a, K.focus[a] || K.removed[a][0], L.length, lakh(L.reduce(function(s,d){return s+d.eb;},0)), fmt(L[0].date),
@@ -589,9 +589,9 @@ function render(){
     table("pm",[["Account","",1],["Deal"],["Stage"],["Received date"],["Pre-GST value","num"],["Counted?"]], K.pay.map(function(p){ return [p.accId, p.deal, p.stage, fmt(p.pdate), lakh(p.pre), p.counted]; }));
   /* How it works */
   $("p-how").innerHTML = "<h2>How it works</h2><p class=\"note\">Live from Zoho each time you open or refresh. Same rules as the Excel report kit:</p><ul class=\"note\">" +
-    "<li><b>Focus:</b> Knimbus product deal (open, not Knimbus Default, closing by 31 Mar 2027"+(rep.kpdAnyPast?", overdue included, with activity since 1 Apr 2026":", from 1 Apr 2026")+"), Private or Deemed University, Bucket 1-3"+(rep.projection.length?", projection sheet, GIST account":"")+".</li>" +
-    "<li><b>Out of focus:</b> existing Knimbus clients (a deal at an order, payment or renewal stage closing this FY"+(rep.existingSubEnd?", or a subscription ending after 1 Apr 2026":"")+"), renewal accounts (any Renewal deal), and accounts closed lost this FY with no open deal closing by 31 Mar 2027"+(rep.coOwner?". Accounts co-owned with Ashish Kumar are listed separately.":".")+"</li>" +
-    "<li><b>Likelihood</b> = remark-group probability × last-contact factor (answered call within 7 days ×1.15, over 30 days ×0.55, none ×0.5), capped at 95%. Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10% or closing date passed or missing.</li>" +
+    "<li><b>Focus:</b> Knimbus product deal (open, not Knimbus Default, with Expected Order Date by 31 Mar 2027"+(rep.kpdAnyPast?", overdue included, with activity since 1 Apr 2026":", from 1 Apr 2026")+"), Private or Deemed University, Bucket 1-3"+(rep.projection.length?", projection sheet, GIST account":"")+".</li>" +
+    "<li><b>Out of focus:</b> existing Knimbus clients (a deal at an order, payment or renewal stage expected this FY"+(rep.existingSubEnd?", or a subscription ending after 1 Apr 2026":"")+"), renewal accounts (any Renewal deal), and accounts closed lost this FY with no open deal with Expected Order Date by 31 Mar 2027"+(rep.coOwner?". Accounts co-owned with Ashish Kumar are listed separately.":".")+"</li>" +
+    "<li><b>Likelihood</b> = remark-group probability × last-contact factor (answered call within 7 days ×1.15, over 30 days ×0.55, none ×0.5), capped at 95%. Likely 50%+, Watch 30-49%, At risk 10-29%, Fix now under 10% or Expected Order Date passed or missing.</li>" +
     "<li><b>Remark group:</b> read automatically from the words of the latest call remark (PO promised, Approval in progress, Positive, Evaluating, Not this FY, Not interested; Stalled if the remark is over 60 days old; otherwise Early contact). The Excel report uses a person's reading, so a few groups can differ.</li>" +
     "<li><b>Red flag:</b> no call, meeting or task by "+rep.short+"; last update over 30 days ago; or the latest note named a date that has passed with nothing newer.</li>" +
     "<li><b>Received</b> = Payment Received, Part or Short Payment deals paid this FY, pre-GST (TI base amount); April receipts are left out.</li></ul>";
